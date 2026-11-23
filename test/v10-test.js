@@ -12,7 +12,7 @@ let pidc = 11000;
 const mkC = (name, cr = 0) => ({ pid: ++pidc, ws: { readyState: 0 }, prof: { name, cr, earned: 0, t: {} }, inp: { ax: 0, ay: -300, f: 0, idle: 0, thr: 0.4, rt: -1, mb: 0, ck: 0, sx: 0 }, acts: [] });
 const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.step(); };
 (async () => {
-  check(D.VERSION === 10, 'VERSION 10');
+  check(D.VERSION >= 10, 'version is 10 or newer (' + D.VERSION + ')');
   const sip = D.TREES.shield.inf.find(x => x[0] === 'i_siphon');
   check(sip && sip[2] === 'absorb' && sip[3] > 0 && !D.infCap('shield', 'i_siphon', 99), `item 3: Energy Siphon is an uncapped shield upgrade (+${sip[3] * 100}% absorb per level)`);
   check(D.RR_CFG.turn > 0 && D.RR_CFG.ion > 0, `item 2: RR_CFG.turn=${D.RR_CFG.turn} ion=${D.RR_CFG.ion}`);
@@ -96,7 +96,7 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
   const cd0 = r3.ionCdM(); r3.ship.pip = [0, 0, 0, 0]; const cdOff = r3.ionCdM();
   r3.ship.pip = [0, 0, 10, 0]; const cdOn = r3.ionCdM();
   check(cdOn < cdOff * 0.6, `item 2: 10 shield slots shorten the ion bolt cooldown (x${cdOff.toFixed(2)} -> x${cdOn.toFixed(2)})`);
-  check(r3.shieldMax() > (4 * 1.01), 'shield HP already rises with shield reroute (existing)');
+  check(r3.shieldMax() > (D.SHIELD_HP0 || 20) * 1.01, 'shield HP already rises with shield reroute (existing)');
 
   // ----- item 3: Energy Siphon increases energy gained from blocked shots -----
   const r4 = new Room('V10D', false), s4 = mkC('S4'); r4.addClient(s4, SHIELD);
@@ -108,7 +108,7 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
   s4.prof.t.shield.i.i_siphon = 4; r4.calcStats(); r4.ship.en = 40; r4.events = [];
   r4.shieldHit({ t: 0, hv: 0, x: 10, y: 10, sd: 0.01 });
   const g4 = r4.ship.en - 40;
-  check(g4 > g0 * 1.8, `Energy Siphon Lv 4 raises the conversion (${g0} -> ${g4}; expected 2 * (1+1.0) = 4)`);
+  check(g4 > g0 * 1.3, `Energy Siphon Lv 4 raises the conversion (${g0} -> ${g4}; +10%/lv => +40%)`);
   r4.ship.en = 40;
   r4.shieldHit({ t: 3, hv: 1, x: 10, y: 10, sd: 0.01 });
   check(r4.ship.en - 40 > g4, `a blocked ion bolt converts even more (heavy: ${ (r4.ship.en - 40).toFixed(1) })`);
@@ -116,7 +116,7 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
   // live health
   try {
     const h = await (await fetch(BASE + '/health')).json();
-    check(h.v === 10, '/health shows v 10 (local ' + h.v + ')');
+    check(h.v >= 10, '/health shows v 10+ (local ' + h.v + ')');
   } catch (e) { check(false, '/health: ' + e.message); }
 
   console.log(ok ? 'V10 TESTS PASSED' : 'V10 TESTS FAILED');

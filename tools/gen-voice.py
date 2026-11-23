@@ -21,8 +21,8 @@ V = {  # who: (voice, rate, pitch, ffmpeg filter chain). v9: the six player char
   'grakk':    ('en-CA-LiamNeural',         '-8%',  '-12Hz', COMM),
   'sskarra':  ('en-GB-SoniaNeural',        '-4%',  '-4Hz',  COMM),
   'lt':       ('en-US-SteffanNeural',      '+2%',  '-2Hz',  COMM),
-  'tavi':     ('en-US-AnaNeural',          '+4%',  '+0Hz',  'highpass=f=150,lowpass=f=7800'),
-  'ishkara':  ('en-AU-NatashaNeural',      '-6%',  '+0Hz',  'highpass=f=130,lowpass=f=7600,aecho=0.8:0.35:55:0.12'),
+  'tavi':     ('en-US-AriaNeural',         '+0%',  '+0Hz',  'highpass=f=150,lowpass=f=7800'),   # v11: adult voice, normal pitch (was a child's voice)
+  'ishkara':  ('en-AU-NatashaNeural',      '+0%',  '+0Hz',  'highpass=f=130,lowpass=f=7600,aecho=0.8:0.35:55:0.12'),  # v11: adult voice at normal pitch
 }
 async def one(sem, c):
     vo, rate, pitch, flt = V[c['who']]; mp3 = os.path.join(OUT, c['id'] + '.mp3'); raw = '/tmp/_v_' + c['id'] + '.mp3'

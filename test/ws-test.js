@@ -23,7 +23,7 @@ async function until(fn, ms) { const d = Date.now() + ms; while (Date.now() < d)
   await sleep(2500);
   check(a.snaps > 25, `snapshots streaming: ${a.snaps} in 2.5s`);
   check(a.last.crew.filter(c => c[1]).length === 5, 'other 5 seats are bots: ' + a.last.crew.map(c => c[0] + (c[1] ? '(bot)' : '')).join(', '));
-  check(a.last.crew.every(c => Array.isArray(c[5]) && c[5].length === 3 && Array.isArray(c[7]) && c[7].length === 3), 'every crew entry carries 3 ability slots + 3 port slots (v7: Mk IV elite slot)');
+  check(a.last.crew.every(c => Array.isArray(c[5]) && c[5].length >= 1 && Array.isArray(c[7]) && c[7].length === 3), 'every crew entry carries owned ability slots + 3 port slots');
   const S = a.last.sh;
   check(S.sc.length === D.NSEC && S.dn.length === D.NSEC && D.NSEC === 24, 'snapshot has 24 ship sections (6 stations + 12 port sockets + 6 elite sockets)');
   check(S.sc.slice(0, 6).every(v => v >= 0) && S.sc.slice(6).every(v => v === -1), 'Mk I: only the 6 stations exist, no extra port sections yet');
@@ -72,16 +72,23 @@ async function until(fn, ms) { const d = Date.now() + ms; while (Date.now() < d)
   check((b.evs.pick || 0) > 0, `credit chips picked up in mission: ${b.evs.pick}`);
   // ---- skill pyramid rules ----
   const TP = D.TREES.pilot; if (DEV) b.send({ t: 'dev', op: 'give', cr: 5000, cores: 0 }); await sleep(400);
-  const P = () => b.me.tr.pilot.path;
-  check(P().length === 0 && TP.rows.map(r => r.length).join() === '6,5,4,3,2', 'pyramid has rows 6/5/4/3/2 and nothing picked yet');
+  const got = () => b.me.tr.pilot.got || [];
+  const owned = () => got().reduce((n, a) => n + (a ? a.length : 0), 0);
+  check(owned() === 0 && TP.rows.map(r => r.length).join() === '5,4,3,3,3', 'skill tree has rows 5/4/3/3/3 and nothing picked yet');
   if (b.me.cr >= D.NODE_COST[0]) {
     const cr0 = b.me.cr; b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[0][2].id }); await sleep(400);
-    check(P().join() === '2' && b.me.cr === cr0 - D.NODE_COST[0], `row 1 pick (${TP.rows[0][2].n}) costs ${D.NODE_COST[0]}: path ${P()}`);
-    b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[0][3].id }); await sleep(300); check(P().length === 1, 'cannot pick a second node in the same row');
-    b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[1][4].id }); await sleep(300); check(P().length === 1, 'row 2 node not adjacent to the previous pick is refused');
-    if (b.me.cr >= D.NODE_COST[1]) { b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[1][1].id }); await sleep(300); check(P().join() === '2,1', 'adjacent row 2 node accepted: path ' + P()); }
-    check(D.pyrAllowed([0], 1).join() === '0' && D.pyrAllowed([5], 1).join() === '4' && D.pyrAllowed([2], 1).join() === '1,2', 'edge picks lead to 1 choice, middle picks to 2');
-  } else console.log('SKIP pyramid buys: not enough credits (run with DEV_TOOLS=1)');
+    check(owned() === 1 && (got()[0] || []).includes(2) && b.me.cr === cr0 - D.NODE_COST[0], `row 1 pick (${TP.rows[0][2].n}) costs ${D.NODE_COST[0]}`);
+    const cr1 = b.me.cr; b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[0][3].id }); await sleep(300);
+    check(owned() === 2 && (got()[0] || []).includes(3) && b.me.cr === cr1 - D.NODE_COST[0], 'can buy a second node in the same row');
+    const before = owned();
+    b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[2][0].id }); await sleep(300);
+    check(owned() === before, 'row 3 is refused until a node in row 2 is bought');
+    b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[1][0].id }); await sleep(300);
+    check(owned() === 3 && (got()[1] || []).includes(0), 'row 2 unlocks after a row 1 purchase, any node in the row is allowed');
+    const mid = owned();
+    b.send({ t: 'buy', tree: 'pilot', kind: 'node', id: TP.rows[2][0].id }); await sleep(300);
+    check(owned() === mid + 1 && (got()[2] || []).includes(0), 'row 3 unlocks after a row 2 purchase');
+  } else console.log('SKIP tree buys: not enough credits (run with DEV_TOOLS=1)');
   const cI = b.me.cr; b.send({ t: 'buy', tree: 'pilot', kind: 'inf', id: 'i_turn' }); await sleep(300); if (cI >= D.infCost(0)) check(b.me.tr.pilot.i.i_turn === 1, 'infinite upgrade bought');
   // ---- ports are permanent, need a Mk upgrade, are bought per seat ----
   b.send({ t: 'buy', tree: 'pilot', kind: 'port', id: 'twin', slot: 0 }); await sleep(300); check(!b.last.crew[0][7][0], 'port refused at Mk I (needs a ship upgrade)');

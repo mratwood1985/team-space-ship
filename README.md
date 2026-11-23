@@ -27,6 +27,17 @@ npm test           # websocket integration test against localhost:8080
 - `test/ws-test.js`: integration test (`npm test`; run the server with `DEV_TOOLS=1` to also exercise purchases, ports, Mk upgrades and spawned enemies)
 - `test/shot-v3.js`: staged headless screenshots (ship tiers, shield arc, pyramid, docks, planets); `test/shot-flow.js`: play-through screenshots incl. mobile (need Chrome + puppeteer-core)
 
+## What is new in v11 (update number 10)
+- **Engineer power:** the generator starts at **5 energy/s**. Each filled reroute square drains exactly **1/s**. Throttle above 40% drains up to **2/s at full throttle** (scales from 0 at 40%). Mort's tip and the engineer panel say so.
+- **Uncapped upgrades** (Strafe Thrusters, Energy Siphon, and the other infinite upgrades) now go up **10% per level**.
+- **Starting top speed is 400** (was 185). **Starting shield HP is 20** (was 4).
+- **Bots never buy ports or port upgrades for a human-occupied seat.** You pick your own. Bots still buy for empty (bot) seats.
+- **Skill tree is now 5–4–3–3–3.** Buy top to bottom (a row unlocks after a purchase in the row above), but you can buy **every** node, not one per row. Later rows cost more; the best upgrades sit at the bottom.
+- **Support Ability** (bought separately, key **F**): the buyer gets a cooldown ability that boosts another role. Pilot: Overwatch (gunner fire rate). Gunner: Covering Fire (shield arc + regen). Engineer: Throttle Kick (pilot speed burst). Shield: Med-Field (faster repairs). Repair: Power Feed (energy for the engineer). The receiving player sees a toast.
+- **Enemy ships with ports** get 1–3 destroyable **engine ports**, always fly forward (thrust + turn, no strafe/stop), and can't move or rotate once every engine is destroyed. They also have more shield life.
+- **Mireth voices** (Tavi and Ishkara) were re-recorded with adult voices at normal pitch.
+- **Music** changes with the mission (tempo, key and drive). Short victory and defeat stingers play at the end of a mission. SFX have a bit more body, and UI buttons play a space-themed blip.
+
 ## What is new in v10 (update number 9)
 - **Ports can be destroyed again.** A v8 typo in `emerg()` called itself when a section hit 0 HP, which crashed the sim tick and left every port (stations and the v8/v9 extra ports) un-destroyable in combat. The Repair Bay still starts a repair when you click a damaged port; the per-port minigame and a recalled drone (+50%) still speed it up; other players still get **CLICK RAPIDLY** when the Repair Bay itself is down. Destroyed ports still show fire on the hull and health in the repair panel.
 - **Engine reroute also turns the ship faster** (about +3% turn rate per engine slot). The engineer label now says so.

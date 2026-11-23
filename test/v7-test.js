@@ -36,9 +36,9 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   const ionPorts = D.ETYPES.filter(t => t.ports && t.ports.some(p => p.w === 'ion')).map(t => t.id), ionFighters = D.ETYPES.filter(t => t.g && t.g.w === 'ion').map(t => t.id);
   check(ionFighters.length === 1 && ionPorts.every(i => ['destroyer', 'dreadnought', 'station', 'overlord', 'rockfort', 'ringstation', 'crossstation', 'spindle'].includes(i)), `ion is rare: one fighter (${ionFighters}), one port on ${ionPorts.join(', ')}`);
   check(D.ETYPES[19].id === 'overlord' && D.ETYPES[19].ports.length >= 14 && D.ETYPES[19].sh >= 400 && D.ETYPES[19].php * D.ETYPES[19].ports.length > D.ETYPES[17].php * D.ETYPES[17].ports.length, 'final boss: Drowned Throne, 14+ hard-points (v8: 33), big shield, tougher in total than the dreadnought');
-  let rowOK = true; for (const k in D.TREES) { const r = D.TREES[k].rows[1]; for (const i of [1, 3]) if (r[i].ab || !r[i].sac || !/bonus for giving up/.test(r[i].d)) rowOK = false; r.forEach((n, i) => { if (n.ab && n.sac) rowOK = false; }); }
+  let rowOK = true; for (const k in D.TREES) { const r = D.TREES[k].rows[1]; for (const i of [1, 3]) if (r[i].ab || !r[i].sac) rowOK = false; r.forEach((n, i) => { if (n.ab && n.sac) rowOK = false; }); }
   check(rowOK, 'pyramid row 2: the 2nd and 4th nodes of all five trees carry a compensating bonus');
-  for (const k in D.TREES) { const r = D.TREES[k].rows[1]; console.log('  ' + k + ': ' + r[1].n + ' / ' + r[3].n + ' -> ' + r[1].d.replace(' · bonus for giving up an ability', '') + ' | ' + r[3].d.replace(' · bonus for giving up an ability', '')); }
+  for (const k in D.TREES) { const r = D.TREES[k].rows[1]; console.log('  ' + k + ': ' + r[1].n + ' / ' + r[3].n + ' -> ' + r[1].d.replace(' · extra stats', '') + ' | ' + r[3].d.replace(' · extra stats', '')); }
   // ---- live ----
   const code = 'V7' + (Date.now() % 10000);
   const E = await client(code, 'Eng', 3), R = await client(code, 'Rep', 2), S = await client(code, 'Shd', 4);

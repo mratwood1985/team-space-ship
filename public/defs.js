@@ -1,15 +1,16 @@
-// Spacebelts Optional v10: shared game data for the server (require) and the client (window.DEFS)
+// Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 10;
+const VERSION = 11;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
 const MONEY_MULT = 1.1;                   // v5: about 10% more credits for everyone
 // v5 power rerouting (Engineer): 10 slots in total over 4 options. Drain per second = base * DRAIN[slots used]; the generator regenerates `base` per second at the start (= exactly 1 slot).
-const RR_CFG = { max: 10, base: 2.0, drain: [0, 1, 1.75, 2.3, 3.0, 3.9, 5.0, 6.4, 8.1, 10.2, 12.8], regenCap: 3.0, lock: 20, lockThr: 0.25,
-  eng: 0.0225, acc: 0.12, turn: 0.03, wpn: 0.075, shd: 0.15, rep: 0.045, shHp: 0.15, shDr: 0.05, ion: 0.06 };   // v8: every filled square is 1.5x stronger but drains 1.35x more energy. v10: turn = pilot turn rate per engine slot; ion = ion-bolt recharge per shield slot
-   // v6: steeper drain curve (10 slots = 14/s). shd = recharge speed per slot; shHp = +max shield HP per slot; shDr = shield damage reduction per slot    // per slot: top speed, throttle response, gun fire rate, shield recharge speed, repair speed
+// v11: generator makes `base` energy/s; each filled square drains exactly 1/s (base * drain[n] = n). Throttle drain is separate (max 2/s).
+const RR_CFG = { max: 10, base: 5.0, drain: [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0], regenCap: 3.0, lock: 20, lockThr: 0.25,
+  eng: 0.0225, acc: 0.12, turn: 0.03, wpn: 0.075, shd: 0.15, rep: 0.045, shHp: 0.15, shDr: 0.05, ion: 0.06 };   // v10: turn = pilot turn rate per engine slot; ion = ion-bolt recharge per shield slot
+   // shd = recharge speed per slot; shHp = +max shield HP per slot; shDr = shield damage reduction per slot
 const RR_NAMES = ['ENGINES', 'WEAPONS', 'SHIELDS', 'REPAIR'];
 const ION_STUN = 3, ION_COST = 1.5, ION_CD = 7;   // v7: stun seconds; shield-player ion bolt: shield HP it costs, cooldown
 const BOMB_CFG = { cd: 12, rad: 150, dmg: 10 };
@@ -20,7 +21,7 @@ const PORT_NAMES = ['Cockpit', 'Starboard Gun Turret', 'Repair Bay', 'Main Engin
 const TREE_OF = ['pilot', 'gun', 'repair', 'engineer', 'shield', 'gun'];
 
 // ---------- economy (v3: progression over many missions) ----------
-const NODE_COST = [60, 120, 220, 360, 560];          // pyramid row 1..5
+const NODE_COST = [70, 150, 300, 550, 900];          // v11: 5 rows, all nodes buyable; later rows cost more
 const infCost = lv => 25 + 12 * lv;                   // limitless small upgrades
 const PORT_COST = [250, 400, 750];                         // install a port in slot 1 (Mk II) / slot 2 (Mk III) / slot 3 (Mk IV, Elite)
 const portUpCost = lv => 60 + 40 * lv;                // per-port upgrades: lv = total upgrade levels already bought on that port
@@ -31,6 +32,7 @@ const HULL_PER_METAL = 1;                             // v7: after Mk IV each sp
 const ELITE = { eff: 1.6, per: 1.5, maxLv: 2, secHp: 1.5 };   // v7: the 4th (Mk IV) port is an Elite version: 1.6x effect, upgrades 1.5x stronger, +2 max levels, +1.5 section HP
 const CORE_RATE = 15;                                 // after Mk IV: sell 1 Morph Metal -> 15 credits for every crew member (or spend it on +1 max hull)
 const SHIELD_ARC0 = 15, SHIELD_ARC_MAX = 90, SHIELD_DOWN = 20;
+const SHIELD_HP0 = 20, BASE_SPD = 400;               // v11: starting shield HP (was 4) and starting top speed (was 185)
 
 // ---------- ship geometry per Mk (local coords, nose = +x, starboard = +y) ----------
 // st: crew station sections (index = role). po[role][slot]: physical extra-port sections.
@@ -110,57 +112,69 @@ const ABIL = {
 };
 const INNATE = { pilot: 'roll', gun: 'rapid', engineer: 'bomb', shield: 'fortify', repair: 'weld' };
 
-// ---------- skill pyramids: rows of 6,5,4,3,2. A pick in row r allows only the adjacent nodes [i-1, i] of row r+1 ----------
-// node: [id, name, fx, ability?]. Edge nodes of rows 1-4 get +25% effect (they lead to only one choice). Row 5 = capstones.
+// v11: one Support Ability per role, bought outside the tree. The buyer activates it (F) to boost another role.
+const SUPPORT = {
+  pilot:     { id: 'overwatch', n: 'Overwatch',     cd: 24, cost: 400, tgt: 'gunners', d: 'Gunners fire 40% faster for 6s' },
+  gun:       { id: 'cover',     n: 'Covering Fire', cd: 24, cost: 400, tgt: 'shield',  d: 'Shield arc +25° and regen +50% for 6s' },
+  engineer:  { id: 'kick',      n: 'Throttle Kick', cd: 22, cost: 400, tgt: 'pilot',   d: 'Gives the pilot a +50% speed burst for 4s' },
+  shield:    { id: 'medfield',  n: 'Med-Field',     cd: 24, cost: 400, tgt: 'repair',  d: 'Repair work runs 60% faster for 6s' },
+  repair:    { id: 'feed',      n: 'Power Feed',    cd: 22, cost: 400, tgt: 'engineer',d: 'Dumps 40 energy into the engineer pool and +8/s regen for 5s' }
+};
+const ABIL_KEYS = ['A', 'S', 'D', 'Q', 'E', 'R', 'V', 'B'];
+const ABIL_ACTS = ['q', 'e', 'r', 'q2', 'e2', 'r2', 'v', 'b'];
+
+
+// ---------- skill trees v11: rows of 5,4,3,3,3. Buy top to bottom (a row unlocks after a purchase in the row above). Every node in an unlocked row can be bought. Best upgrades at the bottom.
 const N = (id, n, fx, ab) => ({ id, n, fx: fx || {}, ab: ab || null });
 const TREES = {
   pilot: { name: 'Flight', rows: [
-    [N('p_ace', 'Ace Reflexes', { graze: 0.1 }), N('p_trim', 'Trim Tabs', { turn: 0.2 }), N('p_lens', 'Focused Lenses', { nDmg: 0.25 }), N('p_cap', 'Rapid Capacitor', { nRate: 0.25 }), N('p_barrel', 'Long Barrel', { nRange: 0.25 }), N('p_cockpit', 'Armored Cockpit', { hull: 2 })],
-    [N('p_volley', 'Lock-On Volley', {}, 'volley'), N('p_snap', 'Snap Roll', { rollInv: 0.4, cdr: 0.12 }), N('p_cry', 'Battle Cry', {}, 'cry'), N('p_sync', 'Gun Sync', { crewRof: 0.08 }), N('p_heavy', 'Heavy Nose', { nDmg: 0.35, nRate: -0.1 })],
-    [N('p_evade', 'Evasive Flight', { graze: 0.08, turn: 0.15 }), N('p_lance', 'Lance Nose', { nPierce: 1 }), N('p_cmd', 'Command Presence', { buff: 2, crewRof: 0.05 }), N('p_over', 'Overpowered Nose', { nDmg: 0.25, nRate: 0.15 })],
+    [N('p_ace', 'Ace Reflexes', { graze: 0.1 }), N('p_trim', 'Trim Tabs', { turn: 0.2 }), N('p_lens', 'Focused Lenses', { nDmg: 0.25 }), N('p_cap', 'Rapid Capacitor', { nRate: 0.25 }), N('p_barrel', 'Long Barrel', { nRange: 0.25 })],
+    [N('p_volley', 'Lock-On Volley', {}, 'volley'), N('p_snap', 'Snap Roll', { rollInv: 0.4, cdr: 0.12 }), N('p_cry', 'Battle Cry', {}, 'cry'), N('p_sync', 'Gun Sync', { crewRof: 0.08 })],
+    [N('p_evade', 'Evasive Flight', { graze: 0.08, turn: 0.15 }), N('p_lance', 'Lance Nose', { nPierce: 1 }), N('p_over', 'Overpowered Nose', { nDmg: 0.25, nRate: 0.15 })],
     [N('p_flare', 'Flare Burst', {}, 'flare'), N('p_strafe', 'Strafing Run', {}, 'strafe'), N('p_rally', 'Rally Point', {}, 'rally')],
-    [N('p_acefleet', 'Ace of the Fleet', { graze: 0.2, turn: 0.3, nRate: 0.3, nDmg: 0.2 }), N('p_flag', 'Flagship Command', { crewRof: 0.15, buff: 3, hull: 4 })]],
-    inf: [['i_turn', 'Trim Tuning', 'turn', 0.02], ['i_nose', 'Nose Coils', 'nDmg', 0.03], ['i_nrate', 'Nose Cycler', 'nRate', 0.02], ['i_strafe', 'Strafe Thrusters', 'strafe', 0.08]],
+    [N('p_acefleet', 'Ace of the Fleet', { graze: 0.2, turn: 0.3, nRate: 0.3, nDmg: 0.2 }), N('p_flag', 'Flagship Command', { crewRof: 0.15, buff: 3, hull: 4 }), N('p_wing', 'Wing Commander', { nPierce: 1, graze: 0.1, crewRof: 0.1, hull: 3 })]],
+    inf: [['i_turn', 'Trim Tuning', 'turn', 0.10], ['i_nose', 'Nose Coils', 'nDmg', 0.10], ['i_nrate', 'Nose Cycler', 'nRate', 0.10], ['i_strafe', 'Strafe Thrusters', 'strafe', 0.10]],
     big: [['b_armor', 'Reinforced Cockpit', 'Cockpit section +1 HP', 450, 0, {}], ['b_tc', 'Targeting Computer', 'Nose laser auto-aims at enemies within 15°', 700, 1, {}]],
     ports: [['twin', 'Wing Cannon', 'A bright yellow laser cannon that fires with your nose gun'], ['rockets', 'Rocket Pod', 'A heavy yellow-glow rocket with every 4th nose shot'], ['scatter', 'Scatter Cannon', '5-bolt yellow spread every 1.2s while firing'],
       ['hmsl', 'Homing Missiles', 'Long-range fast yellow missiles fired 45° off the nose, alternating sides; they arc around and hit from behind'], ['pulse', 'Pulse Array', 'A rapid stream of light yellow pulses beside the nose gun'], ['lance', 'Lance Cannon', 'A slow, heavy yellow lance bolt that pierces everything in its path']] },
   gun: { name: 'Gunnery', rows: [
-    [N('g_cells', 'Power Cells', { dmg: 0.2 }), N('g_cycle', 'Fast Cycler', { rof: 0.2 }), N('g_swivel', 'Swivel Mount', { slew: 0.3 }), N('g_long', 'Long Barrels', { range: 0.25 }), N('g_pd', 'Point Defense', { pd: 14 }), N('g_breaker', 'Shield Breaker', { sBreak: 0.5 })],
-    [N('g_flak', 'Flak Screen', {}, 'flak'), N('g_lance', 'Lance Bolts', { pierce: 1 }), N('g_over', 'Overcharge', {}, 'overcharge'), N('g_wide', 'Wide Mount', { arcG: 25 }), N('g_paint', 'Target Paint', {}, 'paint')],
-    [N('g_hot', 'Hot Barrels', { rof: 0.2, dmg: 0.1 }), N('g_mark', 'Marksman', { crit: 0.12 }), N('g_track', 'Tracking Computer', { slew: 0.3, range: 0.15 }), N('g_ion', 'Ion Rounds', { sBreak: 0.6, dmg: 0.1 })],
+    [N('g_cells', 'Power Cells', { dmg: 0.2 }), N('g_cycle', 'Fast Cycler', { rof: 0.2 }), N('g_swivel', 'Swivel Mount', { slew: 0.3 }), N('g_long', 'Long Barrels', { range: 0.25 }), N('g_breaker', 'Shield Breaker', { sBreak: 0.5 })],
+    [N('g_flak', 'Flak Screen', {}, 'flak'), N('g_lance', 'Lance Bolts', { pierce: 1 }), N('g_over', 'Overcharge', {}, 'overcharge'), N('g_wide', 'Wide Mount', { arcG: 25 })],
+    [N('g_hot', 'Hot Barrels', { rof: 0.2, dmg: 0.1 }), N('g_mark', 'Marksman', { crit: 0.12 }), N('g_track', 'Tracking Computer', { slew: 0.3, range: 0.15 })],
     [N('g_barrage', 'Barrage', {}, 'barrage'), N('g_dead', 'Deadeye', {}, 'deadeye'), N('g_supp', 'Suppressive Fire', {}, 'suppress')],
-    [N('g_master', 'Gun Master', { dmg: 0.35, rof: 0.25, crit: 0.1 }), N('g_fort', 'Fortress Turret', { pd: 20, range: 0.3, pierce: 1, sBreak: 0.5 })]],
-    inf: [['i_dmg', 'Coil Tuning', 'dmg', 0.03], ['i_rof', 'Cycler', 'rof', 0.02], ['i_rng', 'Barrel Lapping', 'range', 0.02]],
+    [N('g_master', 'Gun Master', { dmg: 0.35, rof: 0.25, crit: 0.1 }), N('g_fort', 'Fortress Turret', { pd: 20, range: 0.3, pierce: 1, sBreak: 0.5 }), N('g_paint', 'Target Paint', {}, 'paint')]],
+    inf: [['i_dmg', 'Coil Tuning', 'dmg', 0.10], ['i_rof', 'Cycler', 'rof', 0.10], ['i_rng', 'Barrel Lapping', 'range', 0.10]],
     big: [['b_armor', 'Armored Turret', 'Your turret section +1 HP', 450, 0, {}], ['b_twin', 'Twin-Linked Barrels', 'Every turret shot fires 2 bolts', 750, 1, {}]],
     ports: [['rockets', 'Rocket Turret', 'Slow homing red-glow rockets with splash, fire with your guns'], ['beam', 'Beam Turret', 'Continuous red beam: short range, ignores shot speed'], ['scatter', 'Scatter Turret', '5-bolt red spread, shorter range'], ['sniper', 'Sniper Turret', 'Slow, very fast, bright high-damage rail shot that pierces armor'], ['laser', 'Laser Cannon', 'Just another laser cannon, identical to your starting one'], ['flak', 'Flak Turret', 'Fast flak shells that burst in a wide cloud of shrapnel; great against fighter squadrons']] },
   engineer: { name: 'Engineering', rows: [
-    [N('e_limp', 'Limp Mode', { limp: 0.35 }), N('e_turbine', 'Tuned Turbines', { speed: 0.12 }), N('e_reactor', 'Reactor Tuning', { regen: 0.3 }), N('e_conduit', 'Power Conduits', { pipEff: 0.3 }), N('e_caps', 'Capacitor Banks', { emax: 30 }), N('e_demo', 'Demolitions', { bombDmg: 0.3 })],
-    [N('e_burn', 'Afterburner', {}, 'burner'), N('e_ram', 'Ram Plating', { ram: 1 }), N('e_bomb', 'Bomb Fuses', { bombCd: 0.2, bombRad: 0.15 }), N('e_relay', 'Quick Relays', { cdr: 0.15 }), N('e_ovl', 'Overload Relay', { pipEff: 0.25 })],
-    [N('e_damp', 'Inertial Dampers', { burn: 1, speed: 0.08 }), N('e_split', 'Twin Bombs', { bombN: 1 }), N('e_cluster', 'Cluster Payload', { bombRad: 0.3, bombDmg: 0.2 }), N('e_fusion', 'Fusion Core', { regen: 0.3, emax: 20 })],
+    [N('e_limp', 'Limp Mode', { limp: 0.35 }), N('e_turbine', 'Tuned Turbines', { speed: 0.12 }), N('e_reactor', 'Reactor Tuning', { regen: 0.3 }), N('e_conduit', 'Power Conduits', { pipEff: 0.3 }), N('e_caps', 'Capacitor Banks', { emax: 30 })],
+    [N('e_burn', 'Afterburner', {}, 'burner'), N('e_ram', 'Ram Plating', { ram: 1 }), N('e_bomb', 'Bomb Fuses', { bombCd: 0.2, bombRad: 0.15 }), N('e_relay', 'Quick Relays', { cdr: 0.15 })],
+    [N('e_damp', 'Inertial Dampers', { burn: 1, speed: 0.08 }), N('e_split', 'Twin Bombs', { bombN: 1 }), N('e_fusion', 'Fusion Core', { regen: 0.3, emax: 20 })],
     [N('e_warp', 'Micro-Jump', {}, 'warp'), N('e_seismic', 'Seismic Charge', {}, 'seismic'), N('e_surge', 'Power Surge', {}, 'surge')],
-    [N('e_hyper', 'Hyperdrive Core', { speed: 0.2, regen: 0.5, pipEff: 0.3 }), N('e_master', 'Master Engineer', { cdr: 0.25, buff: 3, bombDmg: 0.4 })]],
-    inf: [['i_speed', 'Injector Tune', 'speed', 0.015], ['i_regen', 'Reactor Trim', 'regen', 0.03], ['i_bomb', 'Bomb Charges', 'bombDmg', 0.03]],
+    [N('e_hyper', 'Hyperdrive Core', { speed: 0.2, regen: 0.5, pipEff: 0.3 }), N('e_master', 'Master Engineer', { cdr: 0.25, buff: 3, bombDmg: 0.4 }), N('e_demo', 'Demolition Chief', { bombDmg: 0.5, bombRad: 0.3, bombN: 1 })]],
+    inf: [['i_speed', 'Injector Tune', 'speed', 0.10], ['i_regen', 'Reactor Trim', 'regen', 0.10], ['i_bomb', 'Bomb Charges', 'bombDmg', 0.10]],
     big: [['b_armor', 'Armored Nacelles', 'Engine section +1 HP', 450, 0, {}], ['b_hyper', 'Hyper Reactor', '+40 generator capacity, +40% generator output', 800, 1, { emax: 40, regen: 0.4 }]],
     ports: [['mines', 'Mine Layer', 'Drops a proximity mine behind the ship every 3.5s'], ['tractor', 'Tractor Beam', 'Pulls credits and cores in from 2.5x farther'], ['aux', 'Aux Reactor', '+35% energy regen, +25 max energy'], ['surge', 'Surge Coupler', 'Rerouting squares get +20% stronger and drain 8% less energy'], ['flare', 'Flare Dispenser', 'Point defence: shoots down enemy missiles that come close, every few seconds'], ['boost', 'Booster Nozzles', '+12% top speed and faster throttle response']] },
   shield: { name: 'Shields', rows: [
-    [N('s_hard', 'Hardened Field', { shHp: 2 }), N('s_emit', 'Fast Emitters', { shSpin: 0.4 }), N('s_absorb', 'Absorber', { absorb: 0.5 }), N('s_regen', 'Field Regen', { shRegen: 0.15 }), N('s_wide', 'Wide Emitter', { shArc: 10 }), N('s_mirror', 'Reflector Plating', { reflect: 0.1 })],
-    [N('s_bubble', 'Barrier Bubble', {}, 'bubble'), N('s_layer', 'Layered Field', { shHp: 3 }), N('s_lance', 'Shield Lance', {}, 'lance'), N('s_settle', 'Quick Settle', { shRegen: 0.2 }), N('s_vent', 'Energy Vent', {}, 'vent')],
-    [N('s_mirror2', 'Mirror Field', { reflect: 0.15 }), N('s_dense', 'Dense Field', { shHp: 3, shArc: 5 }), N('s_focus', 'Lance Focus', { lanceDmg: 0.5, shHp: 1 }), N('s_overflow', 'Overflow', { absorb: 0.4, shRegen: 0.1 })],
+    [N('s_hard', 'Hardened Field', { shHp: 2 }), N('s_emit', 'Fast Emitters', { shSpin: 0.4 }), N('s_absorb', 'Absorber', { absorb: 0.5 }), N('s_regen', 'Field Regen', { shRegen: 0.15 }), N('s_wide', 'Wide Emitter', { shArc: 10 })],
+    [N('s_bubble', 'Barrier Bubble', {}, 'bubble'), N('s_layer', 'Layered Field', { shHp: 3 }), N('s_lance', 'Shield Lance', {}, 'lance'), N('s_settle', 'Quick Settle', { shRegen: 0.2 })],
+    [N('s_mirror2', 'Mirror Field', { reflect: 0.15 }), N('s_dense', 'Dense Field', { shHp: 3, shArc: 5 }), N('s_overflow', 'Overflow', { absorb: 0.4, shRegen: 0.1 })],
     [N('s_aegis', 'Aegis Link', {}, 'aegis'), N('s_nova', 'Nova Lance', {}, 'nova'), N('s_reboot', 'Emergency Reboot', {}, 'reboot')],
-    [N('s_bastion', 'Bastion', { shHp: 6, shArc: 15, shRegen: 0.2 }), N('s_warden', 'Warden of the Fleet', { reflect: 0.25, lanceDmg: 1, buff: 3, shHp: 2 })]],
-    inf: [['i_arc', 'Arc Emitter', 'shArc', 5], ['i_shp', 'Field Capacitor', 'shHp', 0.5], ['i_spin', 'Gyro Trim', 'shSpin', 0.03], ['i_siphon', 'Energy Siphon', 'absorb', 0.25]],   // v10: no cap; blocked lasers and ion bolts feed the engineer energy pool
+    [N('s_bastion', 'Bastion', { shHp: 6, shArc: 15, shRegen: 0.2 }), N('s_warden', 'Warden of the Fleet', { reflect: 0.25, lanceDmg: 1, buff: 3, shHp: 2 }), N('s_focus', 'Lance Master', { lanceDmg: 0.8, shHp: 3 })]],
+    inf: [['i_arc', 'Arc Emitter', 'shArc', 5], ['i_shp', 'Field Capacitor', 'shHp', 2], ['i_spin', 'Gyro Trim', 'shSpin', 0.10], ['i_siphon', 'Energy Siphon', 'absorb', 0.10]],   // v11: uncapped upgrades (except arc) go up 10% / +2 HP per level
     big: [['b_armor', 'Hardened Generator', 'Deflector section +1 HP', 450, 0, {}], ['b_cap', 'Capacitor Array', '+4 shield HP', 700, 1, { shHp: 4 }]],
     ports: [['rear', 'Rear Emitter', 'A second shield arc (60% width) always faces opposite yours'], ['reflect', 'Reflector Grid', '+25% chance blocked lasers bounce back as red bolts'], ['capbank', 'Capacitor Bank', '+3 shield HP and faster shield regen'], ['arclens', 'Arc Lens', 'The main shield arc is 25% wider'], ['ioncap', 'Ion Capacitor', 'Ion bolts cost less shield HP and recharge faster'], ['ablate', 'Ablative Plating', 'Hits that get through the shield do 15% less damage to the hull']] },
   repair: { name: 'Repair', rows: [
-    [N('r_quick', 'Quick Hands', { rep: 0.25 }), N('r_dlaser', 'Drone Lasers', { dDmg: 0.3 }), N('r_welder', 'Hull Welder', { hullRegen: 0.03 }), N('r_kits', 'Field Kits', { selfPatch: 1 }), N('r_darmor', 'Drone Armor', { dHp: 3 }), N('r_magnet', 'Salvage Magnet', { magnet: 0.6 })],
-    [N('r_nano', 'Nano Swarm', {}, 'nano'), N('r_band', 'Wide Tolerance', { band: 0.35 }), N('r_od', 'Drone Overdrive', {}, 'droneod'), N('r_emerg', 'Emergency Protocol', { emerg: 0.25 }), N('r_stim', 'Stim Shot', {}, 'stim')],
-    [N('r_reinf', 'Reinforced Sections', { portHp: 1 }), N('r_twin', 'Twin Drone', { drones: 1 }), N('r_dmsl', 'Drone Missiles', { dMsl: 1, dDmg: 0.1 }), N('r_steady', 'Steady Hands', { rep: 0.2, band: 0.2 })],
+    [N('r_quick', 'Quick Hands', { rep: 0.25 }), N('r_dlaser', 'Drone Lasers', { dDmg: 0.3 }), N('r_welder', 'Hull Welder', { hullRegen: 0.03 }), N('r_kits', 'Field Kits', { selfPatch: 1 }), N('r_darmor', 'Drone Armor', { dHp: 3 })],
+    [N('r_nano', 'Nano Swarm', {}, 'nano'), N('r_band', 'Wide Tolerance', { band: 0.35 }), N('r_od', 'Drone Overdrive', {}, 'droneod'), N('r_emerg', 'Emergency Protocol', { emerg: 0.25 })],
+    [N('r_reinf', 'Reinforced Sections', { portHp: 1 }), N('r_twin', 'Twin Drone', { drones: 1 }), N('r_stim', 'Stim Shot', {}, 'stim')],
     [N('r_restore', 'Restoration', {}, 'restore'), N('r_swarm', 'Drone Swarm', {}, 'swarm'), N('r_medic', 'Field Medic', {}, 'medic')],
-    [N('r_chief', 'Chief Engineer', { rep: 0.5, hullRegen: 0.05, portHp: 1 }), N('r_cmdr', 'Drone Commander', { drones: 1, dDmg: 0.5, dRate: 0.5 })]],
-    inf: [['i_rep', 'Better Tools', 'rep', 0.03], ['i_ddmg', 'Drone Coils', 'dDmg', 0.03], ['i_hreg', 'Nano Paste', 'hullRegen', 0.005]],
+    [N('r_chief', 'Chief Engineer', { rep: 0.5, hullRegen: 0.05, portHp: 1 }), N('r_cmdr', 'Drone Commander', { drones: 1, dDmg: 0.5, dRate: 0.5 }), N('r_miss', 'Drone Ordnance', { dMsl: 1, dDmg: 0.25, dHp: 2 })]],
+    inf: [['i_rep', 'Better Tools', 'rep', 0.10], ['i_ddmg', 'Drone Coils', 'dDmg', 0.10], ['i_hreg', 'Nano Paste', 'hullRegen', 0.01]],
     big: [['b_armor', 'Armored Bay', 'Repair bay section +1 HP', 450, 0, {}], ['b_auto', 'Auto-Repair Matrix', 'Knocked-out sections slowly repair themselves', 800, 1, {}]],
     ports: [['drone2', 'Drone Hangar', 'An extra attack drone'], ['sdrone', 'Shield Drone Bay', 'A drone orbits the ship and blocks shots'], ['welder', 'Auto-Welder', 'Hull regenerates 3x faster'], ['nanites', 'Repair Nanites', 'All automatic repairs run 25% faster'], ['foam', 'Emergency Foam', 'Knocked-out sections restart with more HP'], ['magdr', 'Magnet Drones', 'Credits and cores are pulled in from 60% farther']] },
 };
+
 // v7: the 2nd and 4th node of pyramid row 2 give no ability, so they carry a small bonus on top of their stat
 // v9: a third choice for every non-gunner port slot
 TREES.pilot.ports.push(['needle', 'Needle Gun', 'Rapid-fire small yellow darts while you hold the nose gun'], ['swarm', 'Swarm Pod', 'Launches 3 small homing missiles every 2.6s while you fire'], ['gyro', 'Gyro Thrusters', '+25% turn rate and +40% strafe-thruster power']);
@@ -169,24 +183,42 @@ TREES.shield.ports.push(['coil', 'Regen Coil', '+0.25 shield HP/s regeneration']
 TREES.repair.ports.push(['hregen', 'Regen Matrix', 'Steady extra hull regeneration (+0.12 hull/s)'], ['scrap', 'Scrap Collector', '+12% credits from pickups, +30% pickup range'], ['bulk', 'Reinforced Bulkheads', '+1 HP on every ship section']);
 const ROW2_BONUS = { pilot: [{ graze: 0.04 }, { nRate: 0.06 }], gun: [{ dmg: 0.06 }, { rof: 0.06 }], engineer: [{ pipEff: 0.06 }, { bombCd: 0.08 }], shield: [{ shRegen: 0.06 }, { shHp: 1 }], repair: [{ dDmg: 0.08 }, { dHp: 1 }] };
 for (const k in ROW2_BONUS) [1, 3].forEach((i, q) => { const nd = TREES[k].rows[1][i]; for (const f in ROW2_BONUS[k][q]) nd.fx[f] = +((nd.fx[f] || 0) + ROW2_BONUS[k][q][f]).toFixed(3); nd.sac = 1; });
-const EDGE_BONUS = 1.25;
+const EDGE_BONUS = 1;   // v11: no edge bonus; every node in an unlocked row can be bought
 for (const k in TREES) TREES[k].rows.forEach((row, r) => row.forEach((nd, i) => {
-  nd.edge = r < 4 && (i === 0 || i === row.length - 1);
-  if (nd.edge) { for (const f in nd.fx) nd.fx[f] = +(nd.fx[f] * EDGE_BONUS).toFixed(3); if (nd.ab) nd.cdm = 0.8; }
-  nd.cap = r === 4;
-  nd.d = nd.ab ? 'ACTIVE [' + (r < 2 ? 'S' : 'D') + ']: ' + ABIL[nd.ab].d + '. CD ' + Math.round(ABIL[nd.ab].cd * (nd.cdm || 1)) + 's' + (nd.edge ? ' (edge: -20% cooldown)' : '') : fxText(nd.fx) + (nd.edge ? ' (edge bonus +25%)' : '') + (nd.sac ? ' · bonus for giving up an ability' : '');
+  nd.edge = false; nd.cap = r === 4;
+  nd.d = nd.ab ? 'ACTIVE: ' + ABIL[nd.ab].d + '. CD ' + Math.round(ABIL[nd.ab].cd * (nd.cdm || 1)) + 's' : fxText(nd.fx) + (nd.sac ? ' · extra stats' : '');
 }));
-// next-row choices allowed by a pyramid path
-function pyrAllowed(path, r) {
-  if (r === 0) return [0, 1, 2, 3, 4, 5];
-  const p = path[r - 1]; if (p == null) return [];
-  const n = 6 - r; return [p - 1, p].filter(i => i >= 0 && i < n);
+function migrateGot(P, T) {
+  if (!P) return P;
+  if (!Array.isArray(P.got) || P.got.length !== (T ? T.rows.length : 5)) P.got = (T ? T.rows : [1, 1, 1, 1, 1]).map(() => []);
+  if (Array.isArray(P.path) && P.path.length && P.got.every(a => !a.length)) {
+    P.path.forEach((i, r) => { if (T && T.rows[r] && T.rows[r][i]) P.got[r].push(i); });
+  }
+  return P;
 }
-// combined stat effects of a profile tree (pyramid picks + infinite + big purchases)
+function rowUnlocked(P, r) { if (r <= 0) return true; const g = (P && P.got) || []; return (g[r - 1] || []).length > 0; }
+function nodeOwned(P, r, i) { return !!((P && P.got && P.got[r]) || []).includes(i); }
+function pyrCanBuy(P, r, i) { return rowUnlocked(P, r) && !nodeOwned(P, r, i); }
+// kept for older tests / tools: indices in row r that can still be bought (all of them once the row is unlocked)
+function pyrAllowed(pathOrP, r) {
+  const P = pathOrP && pathOrP.got ? pathOrP : { path: pathOrP || [], got: null };
+  if (!P.got) {
+    // legacy path-only: a row is open once the previous row has a pick
+    if (r === 0) return [0, 1, 2, 3, 4];
+    if (!P.path || P.path[r - 1] == null) return [];
+    const Trow = 5; // unused; return every index of a typical row? caller should pass a profile
+    return [0, 1, 2, 3, 4].filter(() => true);
+  }
+  const n = (TREES.pilot.rows[r] || []).length;
+  if (!rowUnlocked(P, r)) return [];
+  const out = []; for (let i = 0; i < n; i++) if (!nodeOwned(P, r, i)) out.push(i);
+  return out;
+}
 function treeStats(treeKey, P) {
   const T = TREES[treeKey], o = {}; if (!T || !P) return o;
+  migrateGot(P, T);
   const add = fx => { for (const k in fx) o[k] = (o[k] || 0) + fx[k]; };
-  (P.path || []).forEach((i, r) => { const nd = T.rows[r] && T.rows[r][i]; if (nd) add(nd.fx); });
+  (P.got || []).forEach((arr, r) => (arr || []).forEach(i => { const nd = T.rows[r] && T.rows[r][i]; if (nd) add(nd.fx); }));
   for (const x of T.inf) { const lv = (P.i || {})[x[0]] || 0; if (lv) add({ [x[2]]: x[3] * lv }); }
   for (const b of T.big) if ((P.b || {})[b[0]]) add(b[5]);
   if (o.cdr) o.cdr = Math.min(0.5, o.cdr);
@@ -196,12 +228,12 @@ function treeStats(treeKey, P) {
 // ---------- upgrade text: every upgrade states what it changes, current -> next ----------
 // base value of a stat before any upgrade (some depend on the ship Mk); u = unit label, d = decimals
 const ABS = {
-  hull: { b: mk => 40 + 12 * mk, u: '', d: 0 }, emax: { b: () => 100, u: '', d: 0 }, shHp: { b: () => 4, u: ' HP', d: 1 }, shArc: { b: () => SHIELD_ARC0, u: '°', d: 0, max: SHIELD_ARC_MAX },
+  hull: { b: mk => 40 + 12 * mk, u: '', d: 0 }, emax: { b: () => 100, u: '', d: 0 }, shHp: { b: () => SHIELD_HP0, u: ' HP', d: 1 }, shArc: { b: () => SHIELD_ARC0, u: '°', d: 0, max: SHIELD_ARC_MAX },
   pd: { b: () => 12, u: ' px', d: 0 }, arcG: { b: () => 110, u: '°', d: 0 }, pierce: { b: () => 0, u: '', d: 0 }, nPierce: { b: () => 0, u: '', d: 0 }, rollInv: { b: () => 0.7, u: ' s', d: 1 },
   burn: { b: () => 2.5, u: ' s', d: 1 }, drones: { b: () => 1, u: '', d: 0 }, dHp: { b: () => 5, u: ' HP', d: 0 }, portHp: { b: () => 3, u: ' HP', d: 1 }, buff: { b: () => 5, u: ' s', d: 0 },
 };
 // multiplicative stats with a known base: [base, unit]
-const ABSX = { nDmg: [1.6, ' dmg'], dmg: [1.6, ' dmg'], nRate: [2.6, ' shots/s'], rof: [2.8, ' shots/s'], speed: [185, ' top speed'], nRange: [600, ' px'], bombDmg: [10, ' dmg'], bombRad: [150, ' px radius'], regen: [1, 'x output'], turn: [1.7, ' rad/s'] };
+const ABSX = { nDmg: [1.6, ' dmg'], dmg: [1.6, ' dmg'], nRate: [2.6, ' shots/s'], rof: [2.8, ' shots/s'], speed: [BASE_SPD, ' top speed'], nRange: [600, ' px'], bombDmg: [10, ' dmg'], bombRad: [150, ' px radius'], regen: [1, 'x output'], turn: [1.7, ' rad/s'] };
 function fmtN(v, d) { return (+v.toFixed(d)).toString(); }
 // one line: "Turret damage 1.6 -> 1.9 dmg (+20% -> +40%)". cur = total bonus now, add = what this upgrade adds
 function statLine(k, cur, add, mk) {
@@ -381,7 +413,24 @@ const PLANET_A = ['Kor', 'Vel', 'Tha', 'Ix', 'Mor', 'Zan', 'Dra', 'Cyr', 'Ul', '
 const PLANET_B = ['a', 'o', 'u', 'e', 'i', 'ae', 'ou', 'y'];
 const PLANET_C = ['lis', 'thar', 'nox', 'ria', 'dor', 'vex', ' Prime', 'mir', 'ten', 'gar', 'phos', ' IV', ' VII', 'lune', 'kesh', 'tura', 'zan'];
 const PLANET_K = ['rocky', 'ice', 'lava', 'ocean', 'gas', 'desert', 'toxic', 'jungle', 'storm', 'moon', 'ringed', 'city'];
-const out = { ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
+
+// v11: moving enemy ships that have ports also get 1–3 destroyable engine ports at the stern, and thicker shields
+function engPortsFor(T) {
+  if (!T || !T.mp || !(T.spd > 0) || !T.ports) return [];
+  if (T.ports.some(p => p.w === 'eng')) return [];
+  const n = T.sz <= 1 ? 1 : T.sz === 2 ? 2 : 3, r = T.r;
+  if (n === 1) return [P_(-r * 0.72, 0, PI, 0, 0, 'eng', 'Main Engine')];
+  if (n === 2) return [P_(-r * 0.68, -r * 0.22, PI, 0, 0, 'eng', 'Port Engine'), P_(-r * 0.68, r * 0.22, PI, 0, 0, 'eng', 'Starboard Engine')];
+  return [P_(-r * 0.74, 0, PI, 0, 0, 'eng', 'Center Engine'), P_(-r * 0.64, -r * 0.28, PI, 0, 0, 'eng', 'Port Engine'), P_(-r * 0.64, r * 0.28, PI, 0, 0, 'eng', 'Starboard Engine')];
+}
+function isEngPort(p) { return p && p.w === 'eng'; }
+ETYPES.forEach(T => {
+  if (T.mp && T.spd > 0 && T.ports && !T.ports.some(p => p.w === 'eng')) T.ports = T.ports.concat(engPortsFor(T));
+  if (T.mp) { if (!T.sh) T.sh = [0, 22, 36, 50][T.sz] || 22; else T.sh = Math.round(T.sh * 1.7); }
+});
+const TREE_SHAPE = [5, 4, 3, 3, 3];
+
+const out = { SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
   PU_DBL, GUN5, portUps, GEO, secIdx, FX, fxText, ABIL, INNATE, TREES, pyrAllowed, treeStats, infCap, BOT_PORTS, BOT_PATH, DIFFS, MTYPES, WEAP, ETYPES, PLANET_A, PLANET_B, PLANET_C, PLANET_K };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.DEFS = out;
 })(this);

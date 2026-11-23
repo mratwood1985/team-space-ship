@@ -161,8 +161,12 @@ body.touch #engp{top:auto;bottom:70px;right:6px;transform:scale(.85);transform-o
 body.touch #buffs{bottom:auto;top:116px}
 @media (max-width:700px){#mi{font-size:11px}#btns button{font-size:11px;padding:4px 5px}.cols{grid-template-columns:1fr}.ab{width:64px;height:58px}}
 
-.pyr{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:8px auto;max-width:1100px;align-items:stretch}
-.pn{display:block;text-align:left;padding:5px 6px;font-size:11px;line-height:1.25;min-height:104px;border-color:#345;background:rgba(10,18,32,.8)}
+.pyr{display:flex;flex-direction:column;gap:4px;margin:6px auto;max-width:1100px;align-items:stretch}
+.pyrrow{display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+.pn{display:block;text-align:left;padding:4px 5px;font-size:10px;line-height:1.2;min-height:72px;border-color:#345;background:rgba(10,18,32,.8);flex:1 1 150px;max-width:200px}
+.supbuy{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid #6df;border-radius:8px;padding:6px 10px;margin:6px 0 4px;background:rgba(10,30,48,.85);text-align:left}
+.supbuy b{color:#9ef}.supbuy.own{border-color:#6f6;background:rgba(10,50,24,.85)}
+.supbuy button{flex:0 0 auto}.ab.supab{border-color:#6df;box-shadow:0 0 8px #6df4}.ab.supab.ready{border-color:#9ef}
 .pn small{display:block;color:#9ab;font-size:10px;margin:2px 0}.pn i{display:block;font-style:normal;font-size:10px;color:#6df;margin-top:3px}
 .pn.ok{border-color:#ffd54a;box-shadow:0 0 10px #fd4a;background:rgba(40,36,10,.85)}.pn.ok i{color:#ffd54a}
 .pn.own{border-color:#6f6;background:rgba(10,50,24,.9)}.pn.own i{color:#6f6}
@@ -172,7 +176,7 @@ body.touch #buffs{bottom:auto;top:116px}
 .ph{color:#6df;margin:10px 0 2px;font-size:13px}.ph .small{font-weight:normal}
 .mkrow{display:flex;gap:10px;align-items:center;margin:8px 0;border:1px solid #345;border-radius:8px;padding:6px;flex-wrap:wrap}.mkrow canvas{background:#050a14;border-radius:6px;max-width:100%}.mkrow>div{flex:1;min-width:200px}
 .nd.warn{border-color:#f55;color:#ffb0b0;background:rgba(60,10,10,.85)}
-@media (max-width:700px){.pyr{grid-template-columns:repeat(12,1fr)}.pn{font-size:9px;padding:3px;min-height:64px}.pn small .fxe{display:none}.pn small .fxl{font-size:9px}}
+@media (max-width:700px){.pn{font-size:9px;padding:3px;min-height:64px;flex-basis:120px}.pn small .fxe{display:none}.pn small .fxl{font-size:9px}}
 @media (max-height:480px){#crew{display:none}}
 /* v9 */
 #browser{inset:0;z-index:60;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#14224a,#02040a);padding:22px 12px;text-align:center}
@@ -217,7 +221,7 @@ body.touch #buffs{bottom:auto;top:116px}
 <div class="rrbarw"><div class="rrbar"><i id="rrbar"></i><span id="rrenv"></span></div></div><div id="rrnet" class="rrnet"></div><div id="rrlock" class="hide"></div>
 <div id="rrrows"></div>
 <div class="rrf"><button id="rrclear">clear all (C)</button><span class="small">1-4 add a slot · Shift+1-4 remove · 10 slots max in total · bonuses drain energy</span></div>
-<div class="thrb"><button id="thr-">− ↓</button><div class="bar"><i id="thrbar"></i><span class="thr40" title="40%: above this the throttle drains power"></span><span id="thrmark" class="thrmark" title="actual engine output"></span></div><button id="thr+">↑ +</button></div><div class="small" id="thrt" style="margin-top:3px"></div><div id="thrinfo" class="thrinfo cool" title="The engines spool up slowly toward the throttle you set. Throttle at or below 40% is free. Above 40% it drains the reroute power pool, more the higher it is (about 3.2 power/s at 100%). The Coolant Loop port lowers this drain.">✓ Throttle at 40% or below: no power drain</div></div></div>
+<div class="thrb"><button id="thr-">− ↓</button><div class="bar"><i id="thrbar"></i><span class="thr40" title="40%: above this the throttle drains power"></span><span id="thrmark" class="thrmark" title="actual engine output"></span></div><button id="thr+">↑ +</button></div><div class="small" id="thrt" style="margin-top:3px"></div><div id="thrinfo" class="thrinfo cool" title="The engines spool up slowly toward the throttle you set. Throttle at or below 40% is free. Above 40% it drains the reroute power pool, up to 2 power/s at full throttle. The generator makes 5/s and each filled square drains 1/s. The Coolant Loop port lowers throttle drain.">✓ Throttle at 40% or below: no power drain</div></div></div>
 <div id="repp" class="ov hide"><h3>🔧 REPAIR BAY · ship status</h3>
 <div id="hullrow"><span class="hn">SHIP HULL</span><div class="hb"><i id="hbi"></i></div><b id="hbt"></b></div>
 <div id="repmsg"></div><div id="hlist"></div>

@@ -25,7 +25,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
 (async () => {
   // ---------- static ----------
   check(D.VERSION >= 9, 'version is 9 or newer (' + D.VERSION + ')');
-  const RC = D.RR_CFG; check(RC.drain[10] >= 12 && RC.drain[5] >= 3.5 && RC.drain[1] === 1, `item 4: steeper reroute drain (5 slots ${(RC.base * RC.drain[5]).toFixed(1)}/s, 10 slots ${(RC.base * RC.drain[10]).toFixed(1)}/s; v8 was 5.5 / 18.9)`);
+  const RC = D.RR_CFG; check(RC.base === 5 && Math.abs(RC.base * RC.drain[5] - 5) < 1e-9 && Math.abs(RC.base * RC.drain[10] - 10) < 1e-9, `item 4 / v11: linear drain (5 slots ${(RC.base * RC.drain[5]).toFixed(1)}/s, 10 slots ${(RC.base * RC.drain[10]).toFixed(1)}/s; base gen ${RC.base}/s)`);
   check(D.HAZ.rad.dps >= 1.2, `item 3: radiation hull damage ${D.HAZ.rad.dps}/s (v8: 0.6)`);
   for (const t of ['pilot', 'engineer', 'shield', 'repair']) {
     const S = D.PORT_SLOTS[t], all = S.flat();
@@ -84,13 +84,13 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
     e.inp.thr = 1; steps(r, 0.5); const t05 = r.ship.thr; steps(r, 2); const t25 = r.ship.thr;
     check(t05 < 0.7 && t25 > 0.95, `engines spool slowly: set 100%, after 0.5 s ${Math.round(t05 * 100)}%, after 2.5 s ${Math.round(t25 * 100)}%`);
     const d100 = r.thrDrain(); e.inp.thr = 0.7; steps(r, 3); const d70 = r.thrDrain();
-    check(d100 > 2.5 && d70 > 0.5 && d70 < d100, `drain scales with throttle: 70% -> ${d70.toFixed(2)}/s, 100% -> ${d100.toFixed(2)}/s`);
+    check(Math.abs(d100 - 2) < 0.15 && Math.abs(d70 - 1) < 0.15 && d70 < d100, `drain scales with throttle: 70% -> ${d70.toFixed(2)}/s, 100% -> ${d100.toFixed(2)}/s (max 2)`);
     const gain = th => { e.inp.thr = th; steps(r, 3); r.ship.pip = [0, 0, 0, 0]; r.ship.lock = 0; r.ship.en = 20; const e0 = r.ship.en; steps(r, 2); return r.ship.en - e0; };
     const g40 = gain(0.4), g100 = gain(1); check(g40 - g100 > 2 * d100 * 0.8, `energy over 2 s with no reroute slots: +${g40.toFixed(1)} at 40% vs +${g100.toFixed(1)} at 100% throttle`);
   }
   { // item 9: strafe upgrade, no cap
     const r = new Room('V9F', false), p = mkC('Pilo'); r.addClient(p, PILOT); r.calcStats(); const m0 = r.strafeM();
-    p.prof.t.pilot.i.i_strafe = 25; r.calcStats(); const m25 = r.strafeM(); check(m0 === 1 && Math.abs(m25 - 3) < 1e-6, `item 9: Strafe Thrusters Lv 25 -> strafe power x${m25.toFixed(2)} (no cap)`);
+    p.prof.t.pilot.i.i_strafe = 25; r.calcStats(); const m25 = r.strafeM(); check(m0 === 1 && Math.abs(m25 - 3.5) < 1e-6, `item 9: Strafe Thrusters Lv 25 -> strafe power x${m25.toFixed(2)} (no cap, +10%/lv)`);
     r.startMission(r.options[0]); r.ship.inv = 999; Object.assign(p.inp, { sx: 1, idle: 0, ax: r.ship.x + 1000, ay: r.ship.y }); steps(r, 2); const lat = Math.abs(r.ship.lat); check(lat > 46 * 2, `strafe speed with Lv 25: ${lat.toFixed(0)} px/s (base 46)`);
   }
   { // item 8: buy every new port; Port 3 double barrel fires twice as many rounds

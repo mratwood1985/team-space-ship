@@ -6,7 +6,7 @@ const { sin, cos, atan2, hypot, min, max, abs, PI, random, floor, round, sqrt, e
 const TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
 const lerp = (a, b, t) => a + (b - a) * t, lerpA = (a, b, t) => a + wrap(b - a) * t;
-const D = window.DEFS, { ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, TREES, ABIL, NODE_COST, infCost, infCap, ETYPES, DIFFS, MTYPES, MK_COST, MK_NAMES, PORT_COST, portUpCost, PORT_MAX_LV, CORE_RATE, pyrAllowed, SHIELD_ARC_MAX, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, RR_CFG, RR_NAMES } = D;
+const D = window.DEFS, { ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, TREES, ABIL, NODE_COST, infCost, infCap, ETYPES, DIFFS, MTYPES, MK_COST, MK_NAMES, PORT_COST, portUpCost, PORT_MAX_LV, CORE_RATE, pyrAllowed, rowUnlocked, nodeOwned, pyrCanBuy, SHIELD_ARC_MAX, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, RR_CFG, RR_NAMES, SUPPORT, ABIL_KEYS, ABIL_ACTS, SHIELD_HP0, BASE_SPD } = D;
 const PILOT = 0, GUNR = 1, REPAIR = 2, ENG = 3, SHIELD = 4, GUNL = 5;
 const RICON = ['✈', '⟫', '✚', '⚙', '◐', '⟪'];
 const PILOT_YEL = '#ffe21a', PLAYER_RED = '#ff3030', ENEMY_GREEN = '#39ff4a', PORT_ORANGE = '#ff9a1a';
@@ -14,13 +14,13 @@ const SHIELD_BLUE = '#4aa8ff';
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 const ROLE_HELP = [
-  'Steer by aiming (mouse/stick). Click = nose laser (your lasers, rockets and missiles are bright yellow). <b>Z / X = strafe thrusters</b> (left / right; the <b>Strafe Thrusters</b> upgrade in your pyramid has no level cap and makes them stronger): a slow sideways shift that cannot be destroyed but stops when the Engines are down. You <b>cannot</b> change speed: that is the Engineer. If the Cockpit is destroyed the ship drifts straight ahead until it is repaired. Your vote counts extra on the star map.',
+  'Steer by aiming (mouse/stick). Click = nose laser (your lasers, rockets and missiles are bright yellow). <b>Z / X = strafe thrusters</b> (left / right; the <b>Strafe Thrusters</b> upgrade in your pyramid has no level cap and grows +10% per level): a slow sideways shift that cannot be destroyed but stops when the Engines are down. You <b>cannot</b> change speed: that is the Engineer. If the Cockpit is destroyed the ship drifts straight ahead until it is repaired. Your vote counts extra on the star map.',
   'Aim + hold click to fire your starboard (right) turret. Your red bolts shoot down missiles and flak. If the port turret is destroyed you get a full 360° arc.',
   '<b>Click a damaged port</b> in your big side panel (or press 1-6, 0 = hull) to start repairing it: it then repairs <b>automatically</b>, and the port\'s own <b>minigame</b> makes it faster (up to +100%). Your little starship drones are out by default and <b>fly themselves</b>: they burn nearby enemies with a short-range laser and pick up credits and items. <b>Click anywhere on the map</b> to send them to that spot (to grab loot or shoot from another angle), right-click to call them back. <b>Recall them (G)</b> to repair 50% faster. You cannot repair the Repair Bay; if it is destroyed your crewmates must click it back online, and until then you can neither repair nor use the drone.',
-  'You alone control speed: ↑/↓ arrow keys or the mouse wheel = throttle. <b>The engines spool up slowly</b> toward the throttle you set, and <b>throttle above 40% drains your reroute power</b> (more the higher it is; 40% and below is free). You also <b>reroute power</b>: you have <b>10 slots</b> to spread over Engines (top speed, <b>faster turning</b> and quicker throttle), Weapons (gun fire rate), Shields (<b>more HP and regen, the 20s reboot counts down faster, ion bolts recharge faster</b>) and Repair (faster repairs). Keys 1-4 add a slot, Shift+1-4 remove one. Every filled square makes that system stronger but costs more energy per square (and each extra square drains faster); reroute upgrades improve the trade. With all 10 filled the bar always falls. At 0 energy rerouting is off and engine thrust is capped at 25% for 20 s. <b>A = Proton Bomb</b> (own cooldown, no energy). Engines destroyed = the ship slowly stalls until repaired.',
+  'You alone control speed: ↑/↓ arrow keys or the mouse wheel = throttle. <b>The engines spool up slowly</b> toward the throttle you set, and <b>throttle above 40% drains your reroute power</b> (more the higher it is; 40% and below is free). You also <b>reroute power</b>: you have <b>10 slots</b> to spread over Engines (top speed, <b>faster turning</b> and quicker throttle), Weapons (gun fire rate), Shields (<b>more HP and regen, the 20s reboot counts down faster, ion bolts recharge faster</b>) and Repair (faster repairs). Keys 1-4 add a slot, Shift+1-4 remove one. The generator makes <b>5 energy/s</b>. Each filled square drains exactly <b>1/s</b> (4 squares = −4). Throttle above 40% drains up to <b>2/s at full throttle</b> (40% and below is free). Reroute upgrades still improve the trade. At 0 energy rerouting is off and engine thrust is capped at 25% for 20 s. <b>A = Proton Bomb</b> (own cooldown, no energy). Engines destroyed = the ship slowly stalls until repaired.',
   '<b>Click = ION BOLT</b> (blue, long range, 7 s cooldown, costs 1.5 shield HP): a hit stuns an enemy for 3 s (no firing or steering) and tears down its shield. Aim to place the blue shield arc: it stays where you point it even when the ship turns. It blocks ALL enemy fire until its HP is gone, then it needs 20 s to recharge. The uncapped <b>Energy Siphon</b> upgrade (U) turns blocked lasers and ion bolts into energy for the engineer power pool. Buy HP and arc width (starts 15°, max 90°) in the upgrades; the Lance abilities fire the shield as a weapon.',
   'Aim + hold click to fire your port (left) turret. Your red bolts shoot down missiles and flak. If the starboard turret is destroyed you get a full 360° arc.'];
-const COMMON = 'Your station destroyed? Ask the Repair crew to click it. <b>If the Repair Bay is destroyed, everybody mashes CLICK RAPIDLY</b> to fix it. <b>A / S / D</b> = your three abilities (pick them in the skill pyramid, U). <b>Tab</b> switch role · <b>H</b> help · <b>Esc</b> menu (Resume / Restart Game: with other players aboard a restart is a vote).';
+const COMMON = 'Your station destroyed? Ask the Repair crew to click it. <b>If the Repair Bay is destroyed, everybody mashes CLICK RAPIDLY</b> to fix it. <b>A / S / D</b> (and Q, E, R, V, B if you buy more) = your abilities from the skill tree (U). <b>F</b> = Support Ability (bought separately, boosts another role). <b>Tab</b> switch role · <b>H</b> help · <b>Esc</b> menu (Resume / Restart Game: with other players aboard a restart is a vote).';
 
 // ---------- state ----------
 let ws = null, me = { role: -1, cr: 0, tr: null, code: '', pid: 0 }, snaps = [], offset = null, lastSnap = null, cur = null;
@@ -62,23 +62,23 @@ function noise(d, vol = 0.2, f = 1200, f2 = 100, type = 'lowpass', x = null, del
   s.connect(fl); fl.connect(g); g.connect(x == null ? A.sfx : panNode(x)); s.start(t, random() * 0.5); s.stop(t + d + 0.05);
 }
 const SFX = {
-  laser(k, x) { if (k === 6) return; if (k === 7) { if (gate('l7', 110)) { tone(520, 0.22, 'sawtooth', 0.07, 1300, x); tone(1500, 0.1, 'square', 0.03, 600, x); } return; } if (k === 5) { if (gate('l5', 150)) { tone(240, 0.28, 'sawtooth', 0.08, 1500, x); tone(90, 0.3, 'square', 0.05, 40, x); } return; } if (k === 3) k = 1.5; if (k === 2) { if (gate('l2', 70)) tone(700, 0.11, 'sawtooth', 0.05, 160, x); } else if (k === 3) { if (gate('l3', 80)) tone(1800, 0.06, 'square', 0.025, 900, x); } else if (gate('l1', 45)) tone(1100 + random() * 150, 0.1, 'sawtooth', 0.035, 200, x); },
+  laser(k, x) { if (k === 6) return; if (k === 7) { if (gate('l7', 110)) { tone(520, 0.22, 'sawtooth', 0.07, 1300, x); tone(1500, 0.1, 'square', 0.03, 600, x); } return; } if (k === 5) { if (gate('l5', 150)) { tone(240, 0.28, 'sawtooth', 0.08, 1500, x); tone(90, 0.3, 'square', 0.05, 40, x); } return; } if (k === 3) k = 1.5; if (k === 2) { if (gate('l2', 70)) tone(700, 0.11, 'sawtooth', 0.05, 160, x); } else if (k === 3) { if (gate('l3', 80)) tone(1800, 0.06, 'square', 0.025, 900, x); } else if (gate('l1', 45)) { tone(1100 + random() * 150, 0.1, 'sawtooth', 0.035, 200, x); tone(2200 + random() * 200, 0.04, 'triangle', 0.015, 400, x); } },
   elaser(t, x, ion) { if (ion) { if (gate('ion', 120)) { tone(180, 0.4, 'sawtooth', 0.09, 60, x); noise(0.3, 0.1, 900, 100, 'lowpass', x); } return; } if (t === 1) { if (gate('em', 120)) noise(0.25, 0.05, 600, 2400, 'bandpass', x); } else if (gate('el', 70)) tone(520, 0.12, 'square', 0.022, 150, x); },
   rocket(x) { if (gate('rk', 90)) noise(0.3, 0.07, 500, 3000, 'bandpass', x); },
-  boom(sz, x) { if (!gate('boom' + sz, 50)) return; const d = 0.25 + sz * 0.25; noise(d, 0.18 + sz * 0.09, 2400, 50, 'lowpass', x); tone(110, d, 'sine', 0.22 + sz * 0.05, 26, x); },
+  boom(sz, x) { if (!gate('boom' + sz, 50)) return; const d = 0.28 + sz * 0.28; noise(d, 0.2 + sz * 0.1, 2400, 40, 'lowpass', x); tone(110, d, 'sine', 0.24 + sz * 0.05, 22, x); tone(55, d * 0.8, 'triangle', 0.08, 18, x); },
   block(t, x) { if (gate('blk', 40)) tone(t ? 700 : 1100, 0.12, 'triangle', 0.07, t ? 1100 : 1600, x); },
   armor(x) { if (gate('arm', 60)) tone(300, 0.06, 'square', 0.03, 200, x); },
-  hit() { if (gate('hit', 90)) { noise(0.35, 0.35, 3000, 200, 'lowpass'); tone(90, 0.3, 'square', 0.12, 40); } },
+  hit() { if (gate('hit', 90)) { noise(0.38, 0.38, 3200, 180, 'lowpass'); tone(90, 0.32, 'square', 0.13, 36); tone(180, 0.16, 'sawtooth', 0.05, 50); } },
   alarm() { for (let i = 0; i < 3; i++) { tone(880, 0.12, 'square', 0.06, null, null, i * 0.26); tone(620, 0.12, 'square', 0.06, null, null, i * 0.26 + 0.13); } },
   fixed() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, null, null, i * 0.06)); },
   coin() { if (gate('coin', 45)) { tone(1500, 0.06, 'square', 0.035); tone(2250, 0.08, 'square', 0.03, null, null, 0.05); } },
   core() { [880, 1320, 1760, 2640].forEach((f, i) => tone(f, 0.15, 'sine', 0.07, null, null, i * 0.05)); },
   flip(m) { tone(m ? 500 : 900, 0.15, 'sine', 0.08, m ? 1300 : 350); },
   bomb() { noise(0.3, 0.12, 400, 2000, 'bandpass'); tone(200, 0.3, 'sawtooth', 0.05, 80); },
-  ui() { tone(1000, 0.05, 'square', 0.04, 1400); },
+  ui() { if (!gate('ui', 40)) return; tone(1640, 0.06, 'sine', 0.05, 880); tone(2620, 0.045, 'triangle', 0.03, 1480); noise(0.05, 0.03, 4200, 900, 'bandpass'); },
   pd(x) { if (gate('pd', 40)) tone(2400, 0.04, 'square', 0.03, 1200, x); },
-  win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'square', 0.06, null, null, i * 0.1)); },
-  lose() { [440, 349, 262, 196].forEach((f, i) => tone(f, 0.35, 'sawtooth', 0.07, null, null, i * 0.16)); },
+  win() { musicStinger('win'); },
+  lose() { musicStinger('lose'); },
   wave() { tone(220, 0.5, 'sawtooth', 0.06, 880); tone(330, 0.5, 'sawtooth', 0.04, 1320); },
   launch() { tone(300, 0.25, 'triangle', 0.07, 1200); },
   ability() { tone(400, 0.2, 'sawtooth', 0.06, 1600); tone(800, 0.25, 'triangle', 0.05, 2400, null, 0.05); },
@@ -86,26 +86,82 @@ const SFX = {
   charge(x) { tone(120, 0.9, 'sawtooth', 0.05, 900, x); },
   pip() { tone(1300, 0.04, 'square', 0.03, 1700); },
 };
-// --- music: tiny step sequencer (A minor) ---
-const MUS = { step: 0, next: 0, timer: null };
-const BASS = [45, 0, 45, 45, 0, 45, 48, 0, 41, 0, 41, 41, 0, 41, 43, 0, 48, 0, 48, 48, 0, 48, 52, 0, 43, 0, 43, 43, 0, 47, 43, 0];
-const ARP = [[57, 60, 64, 69], [53, 57, 60, 65], [60, 64, 67, 72], [55, 59, 62, 67]];
+// --- music v11: procedural themes per mission type/level, plus short win/lose stingers ---
+const MUS = { step: 0, next: 0, timer: null, theme: 'lobby', bpm: 128, duck: 0 };
+const THEMES = {
+  lobby:     { bpm: 118, root: 45, scale: [0, 3, 7, 8, 10, 12], bass: [0, 0, 7, 3], arp: [0, 3, 7, 12], drive: 0.35, pulse: 0 },
+  pirates:   { bpm: 140, root: 43, scale: [0, 3, 5, 7, 10, 12], bass: [0, 0, 10, 7], arp: [0, 3, 7, 10], drive: 0.7, pulse: 1 },
+  escort:    { bpm: 132, root: 45, scale: [0, 2, 5, 7, 9, 12], bass: [0, 7, 5, 3], arp: [0, 4, 7, 12], drive: 0.55, pulse: 1 },
+  defend:    { bpm: 124, root: 41, scale: [0, 3, 6, 7, 10, 12], bass: [0, 0, 3, 7], arp: [0, 3, 6, 10], drive: 0.6, pulse: 1 },
+  defend2:   { bpm: 128, root: 40, scale: [0, 3, 6, 7, 10, 12], bass: [0, 3, 7, 10], arp: [0, 3, 7, 12], drive: 0.65, pulse: 1 },
+  flagship:  { bpm: 108, root: 38, scale: [0, 3, 7, 8, 10, 15], bass: [0, 0, 7, 8], arp: [0, 7, 10, 15], drive: 0.8, pulse: 1 },
+  station:   { bpm: 120, root: 42, scale: [0, 2, 5, 7, 10, 12], bass: [0, 5, 7, 10], arp: [0, 5, 7, 12], drive: 0.55, pulse: 1 },
+  siege:     { bpm: 126, root: 41, scale: [0, 3, 5, 7, 10, 14], bass: [0, 0, 10, 5], arp: [0, 3, 7, 14], drive: 0.7, pulse: 1 },
+  hostages:  { bpm: 148, root: 47, scale: [0, 3, 5, 8, 10, 12], bass: [0, 8, 5, 3], arp: [0, 3, 8, 12], drive: 0.75, pulse: 1 },
+  passengers:{ bpm: 126, root: 48, scale: [0, 4, 7, 9, 11, 12], bass: [0, 7, 4, 9], arp: [0, 4, 7, 12], drive: 0.45, pulse: 0 },
+  finale:    { bpm: 100, root: 36, scale: [0, 3, 6, 7, 10, 15], bass: [0, 0, 6, 10], arp: [0, 6, 10, 15], drive: 0.9, pulse: 1 },
+  survival:  { bpm: 136, root: 44, scale: [0, 3, 7, 10, 12, 14], bass: [0, 7, 10, 3], arp: [0, 3, 7, 12], drive: 0.6, pulse: 1 }
+};
 const mf = n => 440 * Math.pow(2, (n - 69) / 12);
+function pickTheme(s) {
+  const ph = s && s.ph, M = s && s.mi;
+  if (ph === 'lobby' || ph === 'intro' || ph === 'map' || ph === 'upgrade' || !M) return 'lobby';
+  const typ = M.type || 'survival';
+  return THEMES[typ] ? typ : 'survival';
+}
+function setTheme(name, lv) {
+  const th = THEMES[name] || THEMES.lobby;
+  MUS.theme = name;
+  MUS.bpm = th.bpm + (lv ? min(16, lv * 1.2) : 0);
+}
+function musOsc(c, type, f, t, d, vol, dest, f2) {
+  const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(max(20, f2), t + d);
+  g.gain.setValueAtTime(vol * (MUS.duck > t ? 0.15 : 1), t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + 0.02);
+}
 function musicStart() {
   if (MUS.timer) return; MUS.next = A.ctx.currentTime + 0.1;
   MUS.timer = setInterval(() => {
-    const c = A.ctx; if (!c) return; const sp = 60 / 128 / 4;
+    const c = A.ctx; if (!c) return;
+    const s = lastSnap, name = pickTheme(s);
+    if (name !== MUS.theme) setTheme(name, s && s.mi && s.mi.lv);
+    const th = THEMES[MUS.theme] || THEMES.lobby, sp = 60 / MUS.bpm / 4;
     while (MUS.next < c.currentTime + 0.15) {
-      const s = MUS.step % 32, t = MUS.next, bar = floor((MUS.step % 64) / 16);
-      if (A.music && !A.muted) {
-        const n = BASS[s]; if (n) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = mf(n - 12); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + sp * 1.8); o.connect(g); g.connect(A.musF); o.start(t); o.stop(t + sp * 2); }
-        const ar = ARP[bar % 4], an = ar[(s * 3) % 4] + (s % 8 > 5 ? 12 : 0); { const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = mf(an); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + sp * 0.9); o.connect(g); g.connect(A.musF); o.start(t); o.stop(t + sp); }
-        if (s % 4 === 0) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(A.mus); o.start(t); o.stop(t + 0.22); }
-        if (s % 2 === 1 || s % 8 === 4) { const sN = c.createBufferSource(); sN.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = s % 8 === 4 ? 1500 : 7000; const g = c.createGain(); const v = s % 8 === 4 ? 0.22 : 0.06; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + (s % 8 === 4 ? 0.14 : 0.04)); sN.connect(f); f.connect(g); g.connect(A.mus); sN.start(t, random()); sN.stop(t + 0.16); }
+      const step = MUS.step % 32, t0 = MUS.next, bar = floor((MUS.step % 64) / 16);
+      if (A.music && !A.muted && !(MUS.duck > t0)) {
+        const root = th.root, bassN = root + th.bass[bar % th.bass.length] + (step % 8 === 4 ? 12 : 0);
+        if (step % 2 === 0) musOsc(c, 'sawtooth', mf(bassN - 12), t0, sp * 1.8, 0.28 + th.drive * 0.08, A.musF);
+        const ar = th.arp, an = root + ar[(step * 3 + bar) % ar.length] + (step % 8 > 5 ? 12 : 0);
+        musOsc(c, th.drive > 0.65 ? 'sawtooth' : 'square', mf(an), t0, sp * 0.85, 0.05 + th.drive * 0.03, A.musF);
+        if (th.pulse && step % 4 === 0) musOsc(c, 'sine', 150 + th.drive * 20, t0, 0.16, 0.55 + th.drive * 0.2, A.mus, 40);
+        if (step % 2 === 1 || step % 8 === 4) {
+          const sN = c.createBufferSource(); sN.buffer = A.noise;
+          const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = step % 8 === 4 ? 1200 : 7000;
+          const g = c.createGain(); const v = (step % 8 === 4 ? 0.2 : 0.05) * (0.7 + th.drive * 0.4);
+          g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + (step % 8 === 4 ? 0.14 : 0.04));
+          sN.connect(f); f.connect(g); g.connect(A.mus); sN.start(t0, random()); sN.stop(t0 + 0.16);
+        }
+        if (th.drive > 0.6 && step % 16 === 8) musOsc(c, 'triangle', mf(root + 19), t0, sp * 3, 0.04, A.musF, mf(root + 31));
       }
       MUS.next += sp; MUS.step++;
     }
   }, 30);
+}
+function musicStinger(kind) {
+  audioInit(); const c = A.ctx; if (!c || A.muted) return;
+  const t0 = c.currentTime, dest = A.mus || A.master;
+  MUS.duck = t0 + (kind === 'win' ? 1.8 : 1.6);
+  if (kind === 'win') {
+    const notes = [60, 64, 67, 72, 76, 79, 84];
+    notes.forEach((n, i) => { musOsc(c, 'triangle', mf(n), t0 + i * 0.09, 0.45, 0.16, dest); musOsc(c, 'square', mf(n - 12), t0 + i * 0.09, 0.4, 0.06, dest); });
+    musOsc(c, 'sine', 220, t0, 1.2, 0.2, dest, 80);
+  } else {
+    const notes = [62, 58, 55, 50, 46, 43];
+    notes.forEach((n, i) => musOsc(c, 'sawtooth', mf(n), t0 + i * 0.16, 0.5, 0.12, dest, mf(n - 5)));
+    musOsc(c, 'sine', 90, t0, 1.4, 0.22, dest, 30);
+    if (A.noise) { const sN = c.createBufferSource(); sN.buffer = A.noise; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; const g = c.createGain(); g.gain.setValueAtTime(0.15, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 1.2); sN.connect(f); f.connect(g); g.connect(dest); sN.start(t0); sN.stop(t0 + 1.3); }
+  }
 }
 function setMute(m) { A.muted = m; localStorage.setItem('tss_mute', m ? '1' : '0'); if (A.master) A.master.gain.value = m ? 0 : 0.8; $('b-mute').textContent = m ? '🔇' : '🔊'; }
 function setMusic(m) { A.music = m; localStorage.setItem('tss_music', m ? '1' : '0'); if (A.mus) A.mus.gain.value = m ? 0.22 : 0; $('b-mus').style.opacity = m ? 1 : 0.4; }
@@ -495,6 +551,7 @@ function processEvents(s) {
     else if (k === 'cv') { SFX.coin(); }
     else if (k === 'pip') { if (me.role === ENG) SFX.pip(); }
     else if (k === 'ab') { const a = ABIL[e[2]]; if (e[1] === me.role) SFX.ability(); else if (a && a.buff) toast('⚡ ' + evName(e[1]) + ': ' + a.n, '#ffd54a'); if (e[2] === 'cry') { banner('⚔ BATTLE CRY', 1.4); SFX.buff(); } if ((e[2] === 'aegis' || e[2] === 'surge' || e[2] === 'rally' || e[2] === 'medic') && e[1] !== me.role) SFX.buff(); }
+    else if (k === 'sup') { const rec = e[4] || []; SFX.buff(); toast('✦ ' + (e[3] || 'Support ability'), rec.includes(me.role) ? '#7fe07f' : '#ffd54a'); if (rec.includes(me.role)) { banner((e[3] || 'BOOST') + '', 1.3); } }
     else if (k === 'buff') { if (e[2] === me.role) { banner(e[1] === 'reroute' ? '⚡ ENGINE POWER REROUTED TO YOU<br><span style="font-size:.5em">+50% fire rate · faster turret · +30% damage</span>' : '💉 STIM: +40% station speed', 1.8); SFX.buff(); } }
     else if (k === 'bl') SFX.bomb();
     else if (k === 'launch') { if (me.role === REPAIR) SFX.launch(); }
@@ -550,6 +607,8 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && !joined) launch(); return; }
   const k = e.key.toLowerCase(); if (k === ' ' || k === 'tab') e.preventDefault(); if (K[k]) return; K[k] = 1; audioInit(); if (!joined) return;
   if (k === 'a' || k === 's' || k === 'd') act({ a: 'q', s: 'e', d: 'r' }[k]);   // v6: abilities are A / S / D (wire names stay q/e/r)
+  if (k === 'q') act('q2'); if (k === 'e' && me.role !== ENG) act('e2'); if (k === 'r') act('r2'); if (k === 'v') act('v'); if (k === 'b') act('b');
+  if (k === 'f') act('f');   // v11 support ability
   if (k === 'm') setMute(!A.muted); if (k === 'n') setMusic(!A.music);
   if (k === 'h' || k === '?') toggleCard(); if (k === 'tab') togglePanel('rolesp'); if (k === 'u') togglePanel('upp');
   if (k === 'escape') escKey();
@@ -624,15 +683,15 @@ const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 const fxHtml = ls => ls.map(l => { const [a, b] = l.split(': '); return `<span class="fxl"><u>${cap1(a)}</u>: ${b}</span>`; }).join('');
 function nodeText(n, P, r, mk) {
   if (n.ab) return `<small>${n.d}</small>`;
-  const P2 = { path: P.path.slice(0, r), i: {}, b: {} };   // stats before this row: what the node changes, current -> next
-  return `<small class="fxs">${fxHtml(D.fxLines(upTree, P2, n.fx, mk))}${n.edge ? '<span class="fxe">edge bonus +25% included</span>' : ''}</small>`;
+  const got = (P.got || []).map((arr, rr) => rr === r ? (arr || []).slice() : (arr || []).slice());
+  const P2 = { path: P.path || [], got, i: P.i || {}, b: P.b || {} };
+  return `<small class="fxs">${fxHtml(D.fxLines(upTree, P2, n.fx, mk))}</small>`;
 }
 function pyrNode(T, P, r, i, mk, inMission) {
-  const n = T.rows[r][i], picked = P.path[r] === i, next = P.path.length === r, done = P.path.length > r;
-  const allowed = next && pyrAllowed(P.path, r).includes(i), cost = NODE_COST[r], can = allowed && me.cr >= cost && !inMission;
-  const cls = ['pn', picked ? 'own' : '', allowed ? 'ok' : '', done && !picked ? 'skip' : '', !done && !allowed ? 'lock' : '', n.ab ? 'act' : '', n.edge ? 'edge' : '', n.cap ? 'cap' : ''].join(' ');
-  const tag = n.ab ? `<span class="y">[${r < 2 ? 'E' : 'R'}]</span> ` : '';
-  return `<button class="${cls}" style="grid-column:${r + 2 * i + 1}/span 2;grid-row:${r + 1}" data-buy="node" data-id="${n.id}" ${can ? '' : 'disabled'} title="${n.d.replace(/"/g, '&quot;')}"><b>${picked ? '✔ ' : ''}${tag}${n.n}</b>${nodeText(n, P, r, mk)}<i>${picked ? 'PICKED' : allowed ? cost + '¢' : done ? '' : 'row ' + (r + 1)}${n.edge ? ' · ◀▶ edge' : ''}</i></button>`;
+  const n = T.rows[r][i], picked = nodeOwned(P, r, i), open = rowUnlocked(P, r), allowed = open && !picked, cost = NODE_COST[r], can = allowed && me.cr >= cost && !inMission;
+  const cls = ['pn', picked ? 'own' : '', allowed ? 'ok' : '', !open ? 'lock' : '', n.ab ? 'act' : '', n.cap ? 'cap' : ''].join(' ');
+  const tag = n.ab ? `<span class="y">ACTIVE</span> ` : '';
+  return `<button class="${cls}" data-buy="node" data-id="${n.id}" ${can ? '' : 'disabled'} title="${n.d.replace(/"/g, '&quot;')}"><b>${picked ? '✔ ' : ''}${tag}${n.n}</b>${nodeText(n, P, r, mk)}<i>${picked ? 'OWNED' : allowed ? cost + '¢' : 'row ' + (r + 1) + ' locked'}</i></button>`;
 }
 function renderUp() {
   if (me.role < 0 || !me.tr || !lastSnap) return;
@@ -642,17 +701,23 @@ function renderUp() {
   let h = `<h2>★ UPGRADES · <span class="y">${me.cr} ¢</span> · <span class="c">${s.co} ◆ Morph Metal</span> · ${MK_NAMES[mk]}${s.hpl ? ` · <span class="g">+${s.hpl} hull plating</span>` : ''}</h2>`;
   h += `<div class="row" style="margin:4px 0">${Object.keys(TREES).map(k => `<button data-tree="${k}" style="flex:0 0 auto;min-width:0;${k === upTree ? 'border-color:#ffd54a;color:#ffd54a' : ''}">${TREE_LABEL[k]}${k === myT ? ' (you)' : ''}</button>`).join('')}</div>`;
   if (inMission) h += '<div class="small r">Purchases unlock after the mission. You can still plan here.</div>';
-  h += `<div class="small">Credits come from kills, big-ship drops and a completion bonus (the whole crew earns the same). Missions are long: expect to need <b>many</b> to finish a tree. Morph Metal (◆) is rare and shared: Mk II costs ${MK_COST[1]} ◆, Mk III ${MK_COST[2]} ◆, <b>Mk IV Leviathan ${MK_COST[3]} ◆</b>. After Mk IV each spare ◆ is either sold for <b>${CORE_RATE} ¢</b> per crew member or poured into the hull for <b>+${D.HULL_PER_METAL} max hull HP</b> (permanent).</div>`;
+  h += `<details class="small"><summary>Credits, Morph Metal and Mk costs</summary>Credits come from kills, big-ship drops and a completion bonus (the whole crew earns the same). Missions are long: expect to need <b>many</b> to finish a tree. Morph Metal (◆) is rare and shared: Mk II costs ${MK_COST[1]} ◆, Mk III ${MK_COST[2]} ◆, <b>Mk IV Leviathan ${MK_COST[3]} ◆</b>. After Mk IV each spare ◆ is either sold for <b>${CORE_RATE} ¢</b> per crew member or poured into the hull for <b>+${D.HULL_PER_METAL} max hull HP</b> (permanent).</details>`;
   // ship tier panel
   const nextMk = mk + 1;
   h += `<div class="mkrow"><canvas id="mkprev" width="260" height="110"></canvas><div>` + (nextMk <= 3
     ? `<div class="small">Ship upgrade: the hull physically grows (the Mk IV Leviathan is the biggest) and every crew station gains <b>one new permanent port socket</b>${nextMk === 3 ? ' — an <b class="c">Elite</b> one: stronger than any earlier port' : ''}.</div><button data-mk ${s.co < MK_COST[nextMk] || inMission ? 'disabled' : ''} style="border-color:#6df;margin-top:4px">🛠 Upgrade ship to <b>${MK_NAMES[nextMk]}</b> · ${MK_COST[nextMk]} ◆ (crew-wide, resets damage)</button>`
     : `<div class="small g">Ship fully upgraded (${MK_NAMES[3]}). <b>${s.co} ◆ Morph Metal</b> banked: choose what to do with it.</div><div class="row"><button data-core ${s.co < 1 || inMission ? 'disabled' : ''} style="border-color:#ffd54a;margin-top:4px">◆ → ¢ SELL 1 Morph Metal: +${CORE_RATE} ¢ for every crew member</button><button data-corehull ${s.co < 1 || inMission ? 'disabled' : ''} style="border-color:#6f6;margin-top:4px">◆ → ♥ HULL PLATING: +${D.HULL_PER_METAL} max hull HP for the ship, permanent (now ${s.sh.hm}, +${s.hpl || 0} from metal)</button></div>`) + `</div></div>`;
-  // pyramid
-  const pr = P.path.length;
-  h += `<h4 class="ph">${T.name || TREE_LABEL[upTree]} skill pyramid <span class="small">· pick ONE node per row, top to bottom. The next row only offers the nodes touching your last pick (an edge pick leaves one choice, a middle pick two). Edge nodes are ~25% stronger; the bottom two are the best.${pr >= 5 ? ' <b class="g">Complete.</b>' : ' Now choosing row ' + (pr + 1) + ' of 5 · ' + NODE_COST[pr] + '¢'}</span></h4>`;
-  h += '<div class="pyr">' + T.rows.map((row, r) => row.map((n, i) => pyrNode(T, P, r, i, mk, inMission)).join('')).join('') + '</div>';
-  h += '<div class="row">' + T.inf.map(x => { const lv = P.i[x[0]] || 0, c = infCost(lv), cap = infCap(upTree, x[0], lv); return btn(`data-buy="inf" data-id="${x[0]}"`, `<b>${x[1]}</b> · Lv ${lv} · ${cap ? 'MAX' : c + '¢'}<small class="fxs">${fxHtml(D.fxLines(upTree, P, { [x[2]]: x[3] }, mk))}<span class="fxe">${x[0] === 'i_arc' ? 'each level +5°, max 90°' : 'every level adds the same, no cap'}</span></small>`, cap || me.cr < c || inMission); }).join('') + '</div>';
+  // skill tree (v11: 5-4-3-3-3, buy every node, top to bottom)
+  const ownedN = (P.got || []).reduce((n, a) => n + (a ? a.length : 0), 0), totalN = T.rows.reduce((n, r) => n + r.length, 0);
+  const openR = T.rows.findIndex((_, r) => !rowUnlocked(P, r));
+  const Sup = SUPPORT[upTree];
+  if (Sup) {
+    const owned = !!P.sup, canS = !owned && me.cr >= Sup.cost && !inMission;
+    h += `<div class="supbuy ${owned ? 'own' : ''}"><div><b>✦ Support Ability · ${Sup.n}</b> <span class="y">[F]</span><small>${Sup.d} · cooldown ${Sup.cd}s. Bought separately from the tree. You activate it; another role gets the boost.</small></div><button data-buy="sup" data-id="${Sup.id}" ${canS ? '' : 'disabled'}>${owned ? 'OWNED' : Sup.cost + '¢'}</button></div>`;
+  }
+  h += `<h4 class="ph">${T.name || TREE_LABEL[upTree]} skill tree <span class="small">· rows of 5, 4, 3, 3, 3. Buy top to bottom (a row unlocks after you buy in the row above) but you can buy <b>every</b> node, not just one per row. Later rows cost more; the bottom row is the best. ${ownedN}/${totalN} owned.${openR < 0 ? ' <b class="g">Every row unlocked.</b>' : ' Next locked row ' + (openR + 1) + ' · ' + NODE_COST[openR] + '¢ once the row above has a purchase.'}</span></h4>`;
+  h += '<div class="pyr">' + T.rows.map((row, r) => '<div class="pyrrow" data-r="' + r + '">' + row.map((n, i) => pyrNode(T, P, r, i, mk, inMission)).join('') + '</div>').join('') + '</div>';
+  h += '<div class="row">' + T.inf.map(x => { const lv = P.i[x[0]] || 0, c = infCost(lv), cap = infCap(upTree, x[0], lv); return btn(`data-buy="inf" data-id="${x[0]}"`, `<b>${x[1]}</b> · Lv ${lv} · ${cap ? 'MAX' : c + '¢'}<small class="fxs">${fxHtml(D.fxLines(upTree, P, { [x[2]]: x[3] }, mk))}<span class="fxe">${x[0] === 'i_arc' ? 'each level +5°, max 90°' : 'each level +10% (no cap)'}</span></small>`, cap || me.cr < c || inMission); }).join('') + '</div>';
   h += '<div class="row">' + T.big.map(x => { const own = P.b[x[0]]; return btn(`data-buy="big" data-id="${x[0]}"`, `${own ? '✔ ' : '★ '}<b>${x[1]}</b> ${own ? '' : '· ' + x[3] + '¢'}${x[4] > mk ? ` · <span class="c">needs ${MK_NAMES[x[4]]}</span>` : ''}<small class="fxs"><span class="fxl">${x[2]}</span>${Object.keys(x[5] || {}).length ? fxHtml(D.fxLines(upTree, P, x[5], mk)) : ''}</small>`, own || me.cr < x[3] || x[4] > mk || inMission, own ? 'own' : ''); }).join('') + '</div>';
   // ports (this seat only; permanent)
   if (upTree === myT) {
@@ -747,19 +812,30 @@ function hudDom(s) {
   const inM = s.ph === 'mission' && me.role >= 0;
   $('abar').classList.toggle('hide', !inM || isTouch); $('engp').classList.toggle('hide', !(inM && me.role === ENG)); $('repp').classList.toggle('hide', !(inM && me.role === REPAIR)); rapPanel(s);
   if (inM) { if (isTouch) touchLabels(s); else abilityBar(s); if (me.role === ENG) engPanel(s); if (me.role === REPAIR) repPanel(s); }
-  const myB = me.role >= 0 ? s.crew[me.role][6] : []; $('buffs').innerHTML = inM && myB.length ? myB.map(b => ({ cry: '⚔ Battle Cry', reroute: '⚡ Rerouted engine power', rhalf: '⚡ Split power', stim: '💉 Stim', over: '🔥 Overcharge', ovl: '⚡ Overload' }[b] || b)).join(' · ') : '';
+  const myB = me.role >= 0 ? s.crew[me.role][6] : []; $('buffs').innerHTML = inM && myB.length ? myB.map(b => ({ cry: '⚔ Battle Cry', reroute: '⚡ Rerouted engine power', rhalf: '⚡ Split power', stim: '💉 Stim', over: '🔥 Overcharge', ovl: '⚡ Overload', overwatch: '✦ Overwatch fire rate', cover: '✦ Covering Fire', kick: '✦ Speed burst', medfield: '✦ Med-Field repairs', feed: '✦ Power Feed' }[b] || b)).join(' · ') : '';
 }
 // ----- live HUD pieces (v3) -----
 const HINTS = [[['Click', 'nose laser'], ['Aim', 'steer']], [['Click', 'fire turrets']], [['Click a port', 'start repair'], ['Click map', 'send drones'], ['G', 'recall drones: +50%']], [['↑/↓', 'throttle'], ['1-4 / Shift', 'power slots']], [['Aim', 'aim the arc'], ['Click', 'ION BOLT: stuns 3s'], ['Ship turns', 'arc stays put']], [['Click', 'fire turrets']]];
 function crewLine(s, c, i) { const sh = s.sh, down = []; for (let k = 0; k < NSEC; k++) if (sh.dn[k] && secRole(k) === i) down.push(secShort(k)); return `<div class="${i === me.role ? 'me' : c[1] ? 'bot' : ''} ${down.length ? 'dn' : ''}">${RICON[i]} ${RSHORT[i]} ${c[1] ? '🤖' : '👤'} ${c[0]}${c[4] ? ' (idle·bot)' : ''}${c[3] ? ' 🔧' : ''}${down.length ? ' ✖ ' + down.join(', ') + ' DOWN' : ''}${c[6].length ? ' <span class="y">' + c[6].map(b => '⚡' + b).join(' ') + '</span>' : ''}</div>`; }
 function abilityBar(s) {
-  const r = me.role, ab = s.crew[r][5], stl = me.tr && me.tr.pilot && me.tr.pilot.i ? me.tr.pilot.i.i_strafe || 0 : 0, key = r + '|' + ab.map(a => a ? a[0] : '-').join() + '|' + (r === 0 ? stl : '');
+  const r = me.role, ab = (s.crew[r][5] || []).filter(Boolean), stl = me.tr && me.tr.pilot && me.tr.pilot.i ? me.tr.pilot.i.i_strafe || 0 : 0;
+  const sup = s.crew[r][8] || [0, 0, 0, null], tk = TREE_OF[r], Sup = SUPPORT[tk];
+  const key = r + '|' + ab.map(a => a ? a[0] : '-').join() + '|F' + (sup[0] || 0) + '|' + (r === 0 ? stl : '');
   if (key !== abKey) {
-    abKey = key; const lbl = ['A', 'S', 'D'];
-    $('abar').innerHTML = [0, 1, 2].map(i => { const a = ab[i]; return `<div class="ab ${a ? '' : 'lock'} ${a && ABIL[a[0]].buff ? 'buff' : ''}" data-slot="${i}" title="${a ? ABIL[a[0]].d : 'Pick an active node in the skill pyramid (U)'}"><span class="k">${lbl[i]}</span>${a ? ABIL[a[0]].n : '<br><small>locked · U</small>'}<div class="cdv"></div><div class="cdt"></div></div>`; }).join('') + (r === 0 ? `<div class="ab hint strafeh" id="strafeh" title="Z / X fire the strafe thrusters (slide sideways). Strafe Thrusters is a pilot upgrade with no level cap in your pyramid (U): every level adds +8% strafe power."><span class="k" style="font-size:12px">Z / X</span>strafe<br><small>Thrusters Lv ${stl} · upgrade: U</small></div>` : '') + HINTS[r].map(h => `<div class="ab hint"><span class="k" style="font-size:12px">${h[0]}</span>${h[1]}</div>`).join('') + (r === SHIELD ? `<div class="ab hint" id="modehint"></div>` : '');
-    $('abar').querySelectorAll('[data-slot]').forEach(d => { const f = e => { e.preventDefault(); act('qer'[+d.dataset.slot]); }; d.addEventListener('mousedown', f); d.addEventListener('touchstart', f, { passive: false }); });
+    abKey = key;
+    const acts = ABIL_ACTS || ['q', 'e', 'r', 'q2', 'e2', 'r2', 'v', 'b'];
+    let html = ab.map((a, i) => `<div class="ab ${ABIL[a[0]] && ABIL[a[0]].buff ? 'buff' : ''}" data-act="${acts[i] || ('a' + i)}" title="${ABIL[a[0]] ? ABIL[a[0]].d : ''}"><span class="k">${(ABIL_KEYS && ABIL_KEYS[i]) || ''}</span>${ABIL[a[0]] ? ABIL[a[0]].n : a[0]}<div class="cdv"></div><div class="cdt"></div></div>`).join('');
+    if (Sup) html += `<div class="ab supab ${sup[0] ? '' : 'lock'}" data-act="f" title="${Sup.d}"><span class="k">F</span>${sup[0] ? Sup.n : Sup.n + '<br><small>buy in U</small>'}<div class="cdv"></div><div class="cdt"></div></div>`;
+    html += (r === 0 ? `<div class="ab hint strafeh" id="strafeh" title="Z / X fire the strafe thrusters (slide sideways). Strafe Thrusters is a pilot upgrade with no level cap: every level adds +10% strafe power."><span class="k" style="font-size:12px">Z / X</span>strafe<br><small>Thrusters Lv ${stl} · upgrade: U</small></div>` : '') + HINTS[r].map(h => `<div class="ab hint"><span class="k" style="font-size:12px">${h[0]}</span>${h[1]}</div>`).join('') + (r === SHIELD ? `<div class="ab hint" id="modehint"></div>` : '');
+    $('abar').innerHTML = html;
+    $('abar').querySelectorAll('[data-act]').forEach(d => { const f = e => { e.preventDefault(); act(d.dataset.act); }; d.addEventListener('mousedown', f); d.addEventListener('touchstart', f, { passive: false }); });
   }
-  $('abar').querySelectorAll('[data-slot]').forEach(d => { const a = ab[+d.dataset.slot]; if (!a) return; const f = a[2] ? a[1] / a[2] : 0; d.querySelector('.cdv').style.height = (f * 100) + '%'; d.querySelector('.cdt').textContent = a[1] > 0 ? Math.ceil(a[1]) : ''; d.classList.toggle('ready', a[1] <= 0); });
+  $('abar').querySelectorAll('[data-act]').forEach(d => {
+    if (d.dataset.act === 'f') { const f = sup[2] ? sup[1] / sup[2] : 0; const cdv = d.querySelector('.cdv'), cdt = d.querySelector('.cdt'); if (cdv) cdv.style.height = (f * 100) + '%'; if (cdt) cdt.textContent = sup[1] > 0 ? Math.ceil(sup[1]) : ''; d.classList.toggle('ready', !!(sup[0] && sup[1] <= 0)); return; }
+    const acts = ABIL_ACTS || ['q', 'e', 'r', 'q2', 'e2', 'r2', 'v', 'b'];
+    const i = acts.indexOf(d.dataset.act); const a = i >= 0 ? ab[i] : null; if (!a) return;
+    const f = a[2] ? a[1] / a[2] : 0; d.querySelector('.cdv').style.height = (f * 100) + '%'; d.querySelector('.cdt').textContent = a[1] > 0 ? Math.ceil(a[1]) : ''; d.classList.toggle('ready', a[1] <= 0);
+  });
   const mh = $('modehint'); if (mh) { const sh = s.sh, dn = sh.shd > 0 || sh.shp <= 0; mh.innerHTML = `<span class="k" style="font-size:12px;color:${dn ? '#f88' : '#7ab8ff'}">${dn ? 'DOWN ' + Math.ceil(sh.shd) + 's' : sh.arc + '° ARC'}</span>${dn ? 'recharging' : 'HP ' + sh.shp.toFixed(1) + '/' + sh.shm.toFixed(1)}`; mh.style.borderColor = dn ? '#f88' : '#7ab8ff'; }
 }
 function touchLabels(s) {
@@ -958,7 +1034,7 @@ function engPanel(s) {
   const td = sh.td || 0, net = lock ? sh.em / RR_CFG.lock : sh.rg - sh.rd * (dn ? 0 : 1) - td;
   const key = [P.join(), used, lock, dn, round(sh.en), sh.em, sh.rd, sh.rg, round(sh.lk), round(thr * 100), sh.spd, td, round(sh.thr * 100), me.tr ? JSON.stringify(st && st.pipEff) : ''].join('|');
   if (engPanel.k === key) return; engPanel.k = key;
-  $('rrused').innerHTML = `slots <b class="${used >= RR_CFG.max ? 'r' : 'y'}">${used}/${RR_CFG.max}</b>`;
+  $('rrused').innerHTML = `slots <b class="${used >= RR_CFG.max ? 'r' : 'y'}">${used}/${RR_CFG.max}</b> · <span class="small">gen ${RR_CFG.base}/s · 1/s per square · throttle max 2/s</span>`;
   const f = clamp(sh.en / sh.em, 0, 1); $('rrbar').style.width = (f * 100) + '%'; $('rrbar').style.background = lock ? 'linear-gradient(180deg,#fff6,#0003),#c33' : f < 0.25 ? 'linear-gradient(180deg,#fff6,#0003),#f84' : 'linear-gradient(180deg,#fff6,#0003),#ffd54a';
   $('rrenv').textContent = `${round(sh.en)} / ${sh.em}`;
   $('rrnet').innerHTML = lock ? `<span class="r">recharging +${(sh.em / RR_CFG.lock).toFixed(1)}/s</span>` : `generator <b class="g">+${sh.rg.toFixed(1)}</b> · drain <b class="r">−${(dn ? 0 : sh.rd).toFixed(1)}</b>${td > 0 ? ` · throttle <b class="r">−${td.toFixed(1)}</b>` : ''} = <b class="${net >= 0 ? 'g' : 'r'}">${net >= 0 ? '+' : ''}${net.toFixed(1)}/s</b>${net < 0 && sh.en > 0 ? ` · empty in <b class="r">${Math.ceil(sh.en / -net)}s</b>` : ''}`;
@@ -968,7 +1044,7 @@ function engPanel(s) {
     row.querySelectorAll('.rrs i').forEach((i, j) => { i.className = j < P[k] ? 'on' : ''; i.style.background = j < P[k] ? RR_COL[k] : ''; i.style.boxShadow = j < P[k] ? '0 0 6px ' + RR_COL[k] : ''; }); });
   $('thrbar').style.width = (thr * 100) + '%';
   $('thrmark').style.left = (sh.thr * 100) + '%';
-  const ti = $('thrinfo'); if (ti) { const hi = thr > 0.405; ti.className = 'thrinfo ' + (hi ? 'hot' : 'cool'); ti.innerHTML = hi ? `⚡ Throttle above 40% drains reroute power: <b>−${td.toFixed(1)}/s</b> now (more the higher you go)` : '✓ Throttle at 40% or below: no power drain'; }
+  const ti = $('thrinfo'); if (ti) { const hi = thr > 0.405; ti.className = 'thrinfo ' + (hi ? 'hot' : 'cool'); ti.innerHTML = hi ? `⚡ Throttle above 40% drains reroute power: <b>−${td.toFixed(1)}/s</b> now (max 2/s at full throttle)` : '✓ Throttle at 40% or below: no power drain'; }
   $('thrt').innerHTML = `Throttle set ${round(thr * 100)}% · engines at <b class="${abs(sh.thr - thr) > 0.03 ? 'y' : 'g'}">${round(sh.thr * 100)}%</b>${abs(sh.thr - thr) > 0.03 ? ' (spooling…)' : ''} · speed ${sh.spd}${lock ? ' · <span class="r">power depleted: 25% thrust</span>' : ''}${dn ? ' · <span class="r">ENGINES DOWN: stalling</span>' : ''}${sh.dn[PILOT] ? ' · <span class="r">cockpit down: no steering</span>' : ''}`;
 }
 function launch() {
@@ -1107,6 +1183,17 @@ function drawEnemy(e, T, view) {
     else { cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(255,60,30,.7)'; cx.lineWidth = 9; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x - cos(a) * 130, y - sin(a) * 130); cx.lineTo(x - cos(a) * 14, y - sin(a) * 14); cx.stroke(); cx.strokeStyle = 'rgba(255,230,160,.9)'; cx.lineWidth = 3; cx.stroke(); cx.restore(); cx.lineCap = 'butt'; cx.drawImage(glow('#ff3a1a', 38), x - 38, y - 38); } }
   const portGlyph = (p, k) => {
     const P_ = Tt.ports[k], [px, py] = hullPoint(Tt, a, x, y, P_.x, P_.y);
+    if (P_.w === 'eng') {
+      const glowC = p[0] > 0 ? '#6dff9a' : '#ff6a20';
+      if (p[0] <= 0) { cx.fillStyle = '#111'; cx.beginPath(); cx.arc(px, py, 10, 0, TAU); cx.fill(); cx.fillStyle = 'rgba(255,120,40,.65)'; cx.beginPath(); cx.arc(px, py, 3 + sin(T * 9 + k) * 1.5, 0, TAU); cx.fill(); cx.drawImage(glow('#ff6a20', 28), px - 28, py - 28, 56, 56); if (random() < 0.2) P({ k: 3, x: px, y: py, vx: (random() - .5) * 16, vy: (random() - .5) * 16, life: 1.1, max: 1.1, s: 7, c: '#333' }); return; }
+      cx.save(); cx.translate(px, py); cx.rotate(a + PI);
+      cx.fillStyle = '#1a2420'; cx.fillRect(-8, -7, 16, 14); cx.strokeStyle = '#6dff9a'; cx.lineWidth = 1.5; cx.strokeRect(-8, -7, 16, 14);
+      cx.fillStyle = 'rgba(80,255,140,0.7)'; cx.beginPath(); cx.moveTo(8, -5); cx.lineTo(18 + sin(T * 20 + k) * 3, 0); cx.lineTo(8, 5); cx.closePath(); cx.fill();
+      cx.restore(); cx.drawImage(glow('#6dff9a', 22), px - 22, py - 22, 44, 44);
+      cx.strokeStyle = p[0] > 0.5 ? '#5f5' : p[0] > 0.25 ? '#fd4' : '#f44'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(px, py, 13, -PI / 2, -PI / 2 + TAU * p[0]); cx.stroke();
+      if (Tt.sz >= 2) { cx.fillStyle = '#8f8'; cx.font = 'bold 9px monospace'; cx.textAlign = 'center'; cx.fillText('ENG', px, py - 16); }
+      return;
+    }
     if (P_.w === 'dock') { // shipping dock / hangar bay
       const pa_ = a + (P_.f || PI);
       if (p[0] <= 0) { cx.fillStyle = '#111'; cx.beginPath(); cx.arc(px, py, 14, 0, TAU); cx.fill(); cx.fillStyle = 'rgba(255,120,40,.7)'; cx.beginPath(); cx.arc(px, py, 5 + sin(T * 9 + k) * 2, 0, TAU); cx.fill(); cx.drawImage(glow('#ff6a20', 30), px - 30, py - 30, 60, 60); if (random() < 0.2) P({ k: 3, x: px, y: py, vx: (random() - .5) * 20, vy: (random() - .5) * 20, life: 1.2, max: 1.2, s: 8, c: '#333' }); return; }
@@ -1697,4 +1784,5 @@ ESPR.overlord = (g, R) => {
 };
 
 window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); } };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

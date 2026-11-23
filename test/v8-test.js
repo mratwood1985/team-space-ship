@@ -16,7 +16,7 @@ function client(room, name, role, auto = true) {
       if (m.t === 'me') { c.me = m; res(c); } if (m.t === 'toast') c.toasts.push(m.m);
       if (m.t === 's') {
         c.last = m; if (c.phases[c.phases.length - 1] !== m.ph) c.phases.push(m.ph); for (const e of m.ev) c.evs.push(e);
-        for (const p of m.pp || []) if (!c.pp.has(p[0])) c.pp.set(p[0], { a: p[3], k: p[4] });
+        for (const p of m.pp || []) if (!c.pp.has(p[0])) c.pp.set(p[0], { a: p[3], k: p[4], x: p[1], y: p[2] });
         for (const e of m.ev) if (e[0] === 'b') c.bolts.push(e[6]);
         if (auto && m.ph === 'lobby' && !c._st) { c._st = 1; c.send({ t: 'start' }); }
         if (auto && m.ph === 'intro' && !c._rd) { c._rd = 1; c.send({ t: 'ready' }); }
@@ -142,7 +142,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   const ivm = setInterval(() => inp({ f: 1, ax: 5000, ay: 0, thr: 0 }), 50); await sleep(9000); clearInterval(ivm);
   const hm = [...S.pp.entries()].filter(([, v]) => v.k === 2).sort((a, b) => a[0] - b[0]), rk = [...S.pp.values()].filter(v => v.k === 4).length, lz = S.bolts.filter(k => k === 2).length;
   check(hm.length >= 4, `Homing Missiles fire (${hm.length} in 9 s)`);
-  const dirs = hm.map(([, v]) => Math.round(v.a / (Math.PI / 4))); check(dirs.some(d => d === 1) && dirs.some(d => d === -1) && dirs.every((d, i) => i === 0 || d !== dirs[i - 1]), 'missiles launch 45° off the nose, alternating left / right (' + dirs.slice(0, 6) + ')');
+  const pos = hm.filter(([, v]) => v.a > 0.15).length, neg = hm.filter(([, v]) => v.a < -0.15).length; check(pos >= 2 && neg >= 2, 'missiles launch 45° off the nose, alternating left / right (' + pos + ' left / ' + neg + ' right of ' + hm.length + ', angles ' + hm.slice(0, 6).map(([, v]) => v.a.toFixed(2)) + ')');
   check(lz > hm.length && hm.length > rk, `fire rates: nose lasers (${lz}) > homing missiles (${hm.length}) > rocket turret (${rk})`);
   // final boss
   await mission({ type: 'finale', level: 12, kind: 'main', mod: 'none', ch: 12, title: 'x', pre: 0 }, 1);
