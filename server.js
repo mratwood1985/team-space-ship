@@ -1435,11 +1435,12 @@ function devOp(R, c, m) {
   else if (m.op === 'shp') { s.shp = +m.v; s.shDown = 0; }
 }
 
-function tickAll() { for (const r of rooms.values()) { if (!r.clients.size) continue; try { r.step(); } catch (e) { console.error('room', r.code, e); } } }
+let tickMsEma = 0, tickMsLast = 0, tickMsN = 0;
+function tickAll() { const t0 = process.hrtime.bigint(); for (const r of rooms.values()) { if (!r.clients.size) continue; try { r.step(); } catch (e) { console.error('room', r.code, e); } } const ms = Number(process.hrtime.bigint() - t0) / 1e6; tickMsLast = ms; tickMsEma = tickMsEma ? tickMsEma * 0.9 + ms * 0.1 : ms; tickMsN++; }
 function start() {
   const server = http.createServer((req, res) => {
     const u = req.url.split('?')[0];
-    if (u === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: 1, v: D.VERSION, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.clients.size, 0), uptime: process.uptime() | 0 })); }
+    if (u === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: 1, v: D.VERSION, rooms: rooms.size, players: [...rooms.values()].reduce((a, r) => a + r.clients.size, 0), uptime: process.uptime() | 0, tickMs: +tickMsEma.toFixed(3), tickMsLast: +tickMsLast.toFixed(3) })); }
     if (u === '/rooms') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify([...rooms.values()].map(r => ({ code: r.code, pub: r.pub, humans: r.humans(), phase: r.phase, mission: r.mission && r.mission.name, type: r.mission && r.mission.type, mainDone: r.mainDone, mk: r.mk, score: r.score, lv: r.mission ? r.mission.level : r.mainDone + 1, names: [...r.clients].map(c => c.prof.name), cap: 6, empty: r.clients.size ? 0 : 1 })))); }
     if (u === '/new') { res.writeHead(302, { location: '/?room=' + newCode() }); return res.end(); }
     let f = files[u]; if (!f && /^\/r\/[A-Za-z0-9]+$/.test(u)) f = files['/'];

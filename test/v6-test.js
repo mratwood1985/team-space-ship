@@ -88,7 +88,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   let blasted = false, sawStates = new Set();
   for (let attempt = 0; attempt < 6 && !blasted; attempt++) {
     dev({ op: 'ship', v: { inv: 0, x: 0, y: 0, shp: 0, shDown: 60, h: 20, hm: 20 } }); dev({ op: 'clear' }); await sleep(200); E.evs.length = 0;
-    const h0 = sh().h; dev({ op: 'spawn', type: 18, a: attempt * 1.1, d: 600, L: 8, static: 1 });
+    const h0 = sh().h; dev({ op: 'spawn', type: 18, a: attempt * 1.1, d: 600, L: 8 });
     const t0 = Date.now(); while (Date.now() - t0 < 6000) { const k = E.last.e.find(e => e[1] === 18); if (k) sawStates.add(k[10]); if (E.evs.some(e => e[0] === 'kx')) break; await sleep(60); }
     await sleep(300); if (E.evs.some(e => e[0] === 'kx') && sh().h < h0) blasted = true;
   }

@@ -27,6 +27,10 @@ npm test           # websocket integration test against localhost:8080
 - `test/ws-test.js`: integration test (`npm test`; run the server with `DEV_TOOLS=1` to also exercise purchases, ports, Mk upgrades and spawned enemies)
 - `test/shot-v3.js`: staged headless screenshots (ship tiers, shield arc, pyramid, docks, planets); `test/shot-flow.js`: play-through screenshots incl. mobile (need Chrome + puppeteer-core)
 
+## What is new in v12
+- **Renderer housekeeping** so busy fights hitch less: particles and interpolation reuse objects instead of allocating every frame, stars share a fill style per color, and the radar disc is pre-drawn (the sweep and blips still update live). Glow, lighting, particles, music and gameplay are unchanged.
+- On a machine that stays **well below 40 FPS** for about a second and a half, a quiet auto-scaler trims the particle cap a little and can drop one star layer. It turns itself back off when FPS recovers. Normal machines stay at full quality.
+
 ## What is new in v11 (update number 10)
 - **Engineer power:** the generator starts at **5 energy/s**. Each filled reroute square drains exactly **1/s**. Throttle above 40% drains up to **2/s at full throttle** (scales from 0 at 40%). Mort's tip and the engineer panel say so.
 - **Uncapped upgrades** (Strafe Thrusters, Energy Siphon, and the other infinite upgrades) now go up **10% per level**.

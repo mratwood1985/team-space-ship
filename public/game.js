@@ -25,7 +25,7 @@ const COMMON = 'Your station destroyed? Ask the Repair crew to click it. <b>If t
 // ---------- state ----------
 let ws = null, me = { role: -1, cr: 0, tr: null, code: '', pid: 0 }, snaps = [], offset = null, lastSnap = null, cur = null;
 let W = 0, H = 0, DPR = 1, Z = 1, camX = 0, camY = 0, shake = 0, flash = 0, flashC = '#f00';
-const bolts = new Map(), parts = [];
+const bolts = new Map(), parts = [], partPool = [];
 let joined = false, prefRole = -1, wantedRoom = new URLSearchParams(location.search).get('room') || new URLSearchParams(location.search).get('ship') || (location.pathname.match(/^\/r\/(\w+)/) || [])[1] || '';
 let cid = localStorage.getItem('tss_cid'); if (!cid) { cid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('tss_cid', cid); }
 $('name').value = localStorage.getItem('tss_name') || '';
@@ -168,7 +168,12 @@ function setMusic(m) { A.music = m; localStorage.setItem('tss_music', m ? '1' : 
 setMute(A.muted); setMusic(A.music);
 
 // ---------- particles ----------
-function P(o) { if (parts.length > 1500) parts.shift(); parts.push(o); }
+function P(o) {
+  if (parts.length >= QUAL.parts) { const q = parts[0]; parts[0] = parts[parts.length - 1]; parts.pop(); if (q) partPool.push(q); }
+  const p = partPool.pop() || {};
+  p.k = o.k; p.x = o.x; p.y = o.y; p.vx = o.vx; p.vy = o.vy; p.life = o.life; p.max = o.max; p.s = o.s; p.c = o.c; p.w = o.w; p.r = o.r; p.r0 = o.r0; p.r1 = o.r1; p.a = o.a; p.va = o.va;
+  parts.push(p);
+}
 function sparks(x, y, n, col, sp = 300, life = 0.5, size = 2) { for (let i = 0; i < n; i++) { const a = random() * TAU, v = sp * (0.3 + random()); P({ k: 0, x, y, vx: cos(a) * v, vy: sin(a) * v, life: life * (0.5 + random()), max: life, s: size, c: col }); } }
 function ring(x, y, r0, r1, life, col, w = 3) { P({ k: 1, x, y, r0, r1, life, max: life, c: col, w }); }
 function explosion(x, y, sz, r) {
@@ -186,7 +191,11 @@ function explosion(x, y, sz, r) {
   SFX.boom(min(sz, 4), x);
 }
 function stepParts(dt) {
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; } if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; const f = p.k === 3 || p.k === 5 ? 0.96 : 0.93; p.vx *= f; p.vy *= f; } if (p.va) p.a += p.va * dt; }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt;
+    if (p.life <= 0) { parts[i] = parts[parts.length - 1]; parts.pop(); partPool.push(p); continue; }
+    if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; const f = p.k === 3 || p.k === 5 ? 0.96 : 0.93; p.vx *= f; p.vy *= f; } if (p.va) p.a += p.va * dt;
+  }
 }
 
 // ---------- sprites (pre-rendered vector art) ----------
@@ -475,8 +484,33 @@ function planetCanvas(pl) {
 
 // starfield + nebula
 const STARS = []; for (let l = 0; l < 3; l++) for (let i = 0; i < 120; i++) STARS.push({ l, x: random() * 2000, y: random() * 2000, s: random() * 1.3 + 0.3 + l * 0.35, c: ['#9bf', '#fff', '#ffd', '#cdf'][floor(random() * 4)] });
+function drawStars() {
+  let lastC = null, lastA = -1;
+  const n = QUAL.starLayers * 120;
+  for (let i = 0; i < n; i++) {
+    const s = STARS[i], f = 0.15 + s.l * 0.25, x = ((s.x - camX * f) % 2000 + 2000) % 2000, y = ((s.y - camY * f) % 2000 + 2000) % 2000;
+    if (x > W || y > H) continue;
+    const a = 0.5 + s.l * 0.2;
+    if (s.c !== lastC) { cx.fillStyle = s.c; lastC = s.c; }
+    if (a !== lastA) { cx.globalAlpha = a; lastA = a; }
+    cx.fillRect(x, y, s.s, s.s);
+  }
+  cx.globalAlpha = 1;
+}
 const neb = document.createElement('canvas'); neb.width = neb.height = 512; { const g = neb.getContext('2d'); for (let i = 0; i < 9; i++) { const x = random() * 512, y = random() * 512, r = 80 + random() * 160, col = ['#3a1a6a', '#6a1a3a', '#1a3a6a', '#2a1050'][i % 4]; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, col + '40'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); } } }
 const glowC = {}; function glow(col, r) { if (col.length === 4) col = '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3]; const k = col + r; if (glowC[k]) return glowC[k]; const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, col); gr.addColorStop(0.35, col + '88'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return glowC[k] = c; }
+// v12: stay at full quality unless FPS sits well below 50 on a weak machine
+const QUAL = { parts: 1500, radMotes: 46, starLayers: 3, low: 0, lowT: 0, okT: 0 };
+function qualTick(dt, fpsNow) {
+  if (fpsNow < 40) { QUAL.lowT += dt; QUAL.okT = 0; } else if (fpsNow > 55) { QUAL.okT += dt; QUAL.lowT = 0; } else { QUAL.lowT = max(0, QUAL.lowT - dt * 0.5); QUAL.okT = max(0, QUAL.okT - dt * 0.5); }
+  if (!QUAL.low && QUAL.lowT > 1.5) applyQual(1);
+  else if (QUAL.low && QUAL.okT > 1.5) applyQual(0);
+}
+function applyQual(low) {
+  QUAL.low = low; QUAL.parts = low ? 900 : 1500; QUAL.radMotes = low ? 30 : 46; QUAL.starLayers = low ? 2 : 3;
+  const cap = low ? 1.25 : (isTouch ? 1.5 : 2);
+  if (min(devicePixelRatio || 1, cap) !== DPR) resize();
+}
 
 // ---------- net ----------
 function connect() {
@@ -575,23 +609,47 @@ function processEvents(s) {
   }
 }
 
+const IBUF = { o: {}, e: [], eb: [], pp: [], al: [], pk: [], dr: [] };
 function interp() {
   if (!snaps.length) return null;
   const rt = performance.now() / 1000 + offset - 0.11;
   let a = snaps[0], b = snaps[snaps.length - 1];
   for (let i = snaps.length - 1; i > 0; i--) if (snaps[i - 1].tm <= rt) { a = snaps[i - 1]; b = snaps[i]; break; }
   for (const s of snaps) if (!s.done && s.tm <= rt) { s.done = true; processEvents(s); }
-  const t = b.tm > a.tm ? clamp((rt - a.tm) / (b.tm - a.tm), 0, 1.2) : 1;
-  const A_ = a.sh, B = b.sh, L = (p, q, i) => lerp(p[i], q[i], t);
-  const o = { s: b, sh: B, x: lerp(A_.x, B.x, t), y: lerp(A_.y, B.y, t), a: lerpA(A_.a, B.a, t), sa: lerpA(A_.sa, B.sa, t), tl: lerpA(A_.tl, B.tl, t), tr: lerpA(A_.tr, B.tr, t) };
-  o.dr = B.dr.map((d, i) => d && A_.dr[i] ? [lerp(A_.dr[i][0], d[0], t), lerp(A_.dr[i][1], d[1], t), lerpA(A_.dr[i][2], d[2], t), d[3], d[4]] : d);
-  o.sd = B.sd && A_.sd ? [lerp(A_.sd[0], B.sd[0], t), lerp(A_.sd[1], B.sd[1], t)] : B.sd;
-  o.e = b.e.map(e => { const p = a.eMap.get(e[0]); if (!p) return e; const n = e.slice(); n[2] = L(p, e, 2); n[3] = L(p, e, 3); n[4] = lerpA(p[4], e[4], t); if (e[8] && p[8]) n[8] = e[8].map((q, k) => p[8][k] ? [q[0], lerpA(p[8][k][1], q[1], t), q[2]] : q); return n; });
-  o.eb = b.eb.map(q => { if (q[7]) { const p = a.bMap.get(q[0]); return p ? [q[0], L(p, q, 1), L(p, q, 2), q[3], q[4], q[5]] : q; }
-    const dt_ = rt - b.tm, d_ = q[6] * (a.bMap.has(q[0]) ? dt_ : max(0, dt_)); return [q[0], q[1] + cos(q[3]) * d_, q[2] + sin(q[3]) * d_, q[3], q[4], q[5]]; }); // v4: non-homing shots are extrapolated along one straight line
-  o.pp = b.pp.map(q => { const p = a.pMap.get(q[0]); return p ? [q[0], L(p, q, 1), L(p, q, 2), lerpA(p[3], q[3], t), q[4]] : q; });
-  o.al = b.al.map(q => { const p = a.aMap.get(q[0]); return p ? [q[0], q[1], L(p, q, 2), L(p, q, 3), lerpA(p[4], q[4], t), q[5], q[6], lerpA(p[7], q[7], t), q[8], q[9]] : q; });
-  o.wv = b.wv; o.pk = b.pk.map(q => { const p = a.kMap.get(q[0]); return p ? [q[0], L(p, q, 1), L(p, q, 2), q[3]] : q; });
+  const t_ = b.tm > a.tm ? clamp((rt - a.tm) / (b.tm - a.tm), 0, 1.2) : 1;
+  const A_ = a.sh, B = b.sh, L = (p, q, i) => lerp(p[i], q[i], t_);
+  const o = IBUF.o;
+  o.s = b; o.sh = B; o.x = lerp(A_.x, B.x, t_); o.y = lerp(A_.y, B.y, t_); o.a = lerpA(A_.a, B.a, t_); o.sa = lerpA(A_.sa, B.sa, t_); o.tl = lerpA(A_.tl, B.tl, t_); o.tr = lerpA(A_.tr, B.tr, t_);
+  const dr = IBUF.dr; dr.length = B.dr.length;
+  for (let i = 0; i < B.dr.length; i++) { const d = B.dr[i], p = A_.dr[i]; dr[i] = d && p ? [lerp(p[0], d[0], t_), lerp(p[1], d[1], t_), lerpA(p[2], d[2], t_), d[3], d[4]] : d; }
+  o.dr = dr;
+  o.sd = B.sd && A_.sd ? [lerp(A_.sd[0], B.sd[0], t_), lerp(A_.sd[1], B.sd[1], t_)] : B.sd;
+  const ee = IBUF.e; ee.length = b.e.length;
+  for (let i = 0; i < b.e.length; i++) {
+    const e = b.e[i], p = a.eMap.get(e[0]);
+    if (!p) { ee[i] = e; continue; }
+    let n = ee[i]; if (!n || n._b !== 1) { n = ee[i] = e.slice(); n._b = 1; } else { for (let j = 0; j < e.length; j++) n[j] = e[j]; n.length = e.length; }
+    n[2] = L(p, e, 2); n[3] = L(p, e, 3); n[4] = lerpA(p[4], e[4], t_);
+    if (e[8] && p[8]) n[8] = e[8].map((q, k) => p[8][k] ? [q[0], lerpA(p[8][k][1], q[1], t_), q[2]] : q);
+  }
+  o.e = ee;
+  const eb = IBUF.eb; eb.length = b.eb.length;
+  for (let i = 0; i < b.eb.length; i++) {
+    const q = b.eb[i];
+    if (q[7]) { const p = a.bMap.get(q[0]); eb[i] = p ? [q[0], L(p, q, 1), L(p, q, 2), q[3], q[4], q[5]] : q; }
+    else { const dt_ = rt - b.tm, d_ = q[6] * (a.bMap.has(q[0]) ? dt_ : max(0, dt_)); eb[i] = [q[0], q[1] + cos(q[3]) * d_, q[2] + sin(q[3]) * d_, q[3], q[4], q[5]]; }
+  }
+  o.eb = eb;
+  const pp = IBUF.pp; pp.length = b.pp.length;
+  for (let i = 0; i < b.pp.length; i++) { const q = b.pp[i], p = a.pMap.get(q[0]); pp[i] = p ? [q[0], L(p, q, 1), L(p, q, 2), lerpA(p[3], q[3], t_), q[4]] : q; }
+  o.pp = pp;
+  const al = IBUF.al; al.length = b.al.length;
+  for (let i = 0; i < b.al.length; i++) { const q = b.al[i], p = a.aMap.get(q[0]); al[i] = p ? [q[0], q[1], L(p, q, 2), L(p, q, 3), lerpA(p[4], q[4], t_), q[5], q[6], lerpA(p[7], q[7], t_), q[8], q[9]] : q; }
+  o.al = al;
+  o.wv = b.wv;
+  const pk = IBUF.pk; pk.length = b.pk.length;
+  for (let i = 0; i < b.pk.length; i++) { const q = b.pk[i], p = a.kMap.get(q[0]); pk[i] = p ? [q[0], L(p, q, 1), L(p, q, 2), q[3]] : q; }
+  o.pk = pk;
   while (snaps.length > 2 && snaps[1].tm < rt - 0.5) snaps.shift();
   return o;
 }
@@ -1062,12 +1120,13 @@ $('b-inv').onclick = invite; $('b-role').onclick = () => togglePanel('rolesp'); 
 $('b-mute').onclick = () => setMute(!A.muted); $('b-mus').onclick = () => setMusic(!A.music);
 
 // ---------- render ----------
-function resize() { DPR = min(devicePixelRatio || 1, isTouch ? 1.5 : 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; Z = clamp(min(W, H) / (isTouch ? 1010 : 1330) * (W > H ? 1 : 1.1), 0.26, 1); }
+function resize() { DPR = min(devicePixelRatio || 1, QUAL.low ? 1.25 : (isTouch ? 1.5 : 2)); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; Z = clamp(min(W, H) / (isTouch ? 1010 : 1330) * (W > H ? 1 : 1.1), 0.26, 1); }
 addEventListener('resize', resize); resize();
 let lastT = performance.now(), fps = 60, bgPlanet = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = min(0.05, (now - lastT) / 1000); lastT = now; fps = fps * 0.95 + (1 / max(dt, 0.001)) * 0.05;
+  qualTick(dt, fps);
   cur = interp(); stepParts(dt); v7Frame(dt, cur); v8Frame(dt, cur);
   for (const [id, b] of bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) bolts.delete(id); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) floaters.splice(i, 1); }
@@ -1083,7 +1142,7 @@ function draw(dt, T) {
   cx.globalAlpha = 0.9; const nx = -(camX * 0.08) % 512, ny = -(camY * 0.08) % 512; for (let x = nx - 512; x < W; x += 512) for (let y = ny - 512; y < H; y += 512) cx.drawImage(neb, x, y); cx.globalAlpha = 1;
   if (o && o.s.mi && o.s.mi.planet) bgPlanet = o.s.mi.planet; else if (o && o.s.opts) bgPlanet = o.s.opts[0].planet;
   if (bgPlanet) { const sz = min(W, H) * 0.8, pc = planetCanvas(bgPlanet, 512); cx.globalAlpha = 0.6; cx.drawImage(pc, W * 0.8 - camX * 0.02 % 300 - sz / 2, H * 0.22 - camY * 0.02 % 200 - sz / 2, sz, sz); cx.globalAlpha = 1; }
-  for (const s of STARS) { const f = 0.15 + s.l * 0.25, x = ((s.x - camX * f) % 2000 + 2000) % 2000, y = ((s.y - camY * f) % 2000 + 2000) % 2000; if (x > W || y > H) continue; cx.fillStyle = s.c; cx.globalAlpha = 0.5 + s.l * 0.2; cx.fillRect(x, y, s.s, s.s); } cx.globalAlpha = 1;
+  drawStars();
   if (!o) return;
   cx.save(); cx.translate(W / 2 + sx, H / 2 + sy); cx.scale(Z, Z); cx.translate(-camX, -camY);
   drawWorld(o, T); cx.restore();
@@ -1144,15 +1203,16 @@ function drawWorld(o, T) {
   for (const b of s.bo) { cx.drawImage(glow('#ffaa33', 22), b[0] - 22, b[1] - 22); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, TAU); cx.fill(); }
   // enemy fire (all lasers neon green)
   drawEnemyFire(o, view);
-  // particles
+  // particles (v12: batch sparks by color, reuse fillStyle)
+  let lastC = null;
   for (const p of parts) { const f = p.life / p.max; if (!view(p.x, p.y, 120)) continue;
-    if (p.k === 0) { cx.globalAlpha = f; cx.fillStyle = p.c; cx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
-    else if (p.k === 1) { cx.globalAlpha = f; cx.strokeStyle = p.c; cx.lineWidth = p.w * f + 0.5; cx.beginPath(); cx.arc(p.x, p.y, lerp(p.r1, p.r0, f), 0, TAU); cx.stroke(); }
-    else if (p.k === 2) { cx.globalAlpha = f; const r = p.r * (1.2 - f * 0.4); cx.drawImage(glow(p.c === '#fff' ? '#ffffff' : p.c, 64), p.x - r, p.y - r, r * 2, r * 2); }
-    else if (p.k === 3) { cx.globalAlpha = f * 0.5; cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, p.s * (1.6 - f), 0, TAU); cx.fill(); }
-    else if (p.k === 4) { cx.globalAlpha = f; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.beginPath(); cx.moveTo(p.s, 0); cx.lineTo(-p.s * 0.7, -p.s * 0.6); cx.lineTo(-p.s, p.s * 0.3); cx.closePath(); cx.fill(); cx.strokeStyle = 'rgba(255,200,120,.7)'; cx.lineWidth = 0.8; cx.stroke(); cx.restore(); }
-    else if (p.k === 6) { cx.globalAlpha = f; cx.strokeStyle = p.c; cx.lineWidth = p.s; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045); cx.stroke(); cx.lineCap = 'butt'; }
-    else if (p.k === 5) { cx.globalAlpha = f; const r = p.s * (1.5 - f * 0.5); cx.drawImage(glow(f > 0.6 ? '#ffd890' : f > 0.3 ? '#ff7a2a' : '#7a2a10', 64), p.x - r, p.y - r, r * 2, r * 2); } }
+    if (p.k === 0) { if (lastC !== p.c) { cx.fillStyle = p.c; lastC = p.c; } cx.globalAlpha = f; cx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+    else if (p.k === 1) { cx.globalAlpha = f; cx.strokeStyle = p.c; cx.lineWidth = p.w * f + 0.5; cx.beginPath(); cx.arc(p.x, p.y, lerp(p.r1, p.r0, f), 0, TAU); cx.stroke(); lastC = null; }
+    else if (p.k === 2) { cx.globalAlpha = f; const r = p.r * (1.2 - f * 0.4); cx.drawImage(glow(p.c === '#fff' ? '#ffffff' : p.c, 64), p.x - r, p.y - r, r * 2, r * 2); lastC = null; }
+    else if (p.k === 3) { cx.globalAlpha = f * 0.5; if (lastC !== p.c) { cx.fillStyle = p.c; lastC = p.c; } cx.beginPath(); cx.arc(p.x, p.y, p.s * (1.6 - f), 0, TAU); cx.fill(); }
+    else if (p.k === 4) { cx.globalAlpha = f; cx.translate(p.x, p.y); cx.rotate(p.a || 0); cx.fillStyle = p.c; cx.beginPath(); cx.moveTo(p.s, 0); cx.lineTo(-p.s * 0.7, -p.s * 0.6); cx.lineTo(-p.s, p.s * 0.3); cx.closePath(); cx.fill(); cx.strokeStyle = 'rgba(255,200,120,.7)'; cx.lineWidth = 0.8; cx.stroke(); cx.rotate(-(p.a || 0)); cx.translate(-p.x, -p.y); lastC = null; }
+    else if (p.k === 6) { cx.globalAlpha = f; cx.strokeStyle = p.c; cx.lineWidth = p.s; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045); cx.stroke(); cx.lineCap = 'butt'; lastC = null; }
+    else if (p.k === 5) { cx.globalAlpha = f; const r = p.s * (1.5 - f * 0.5); cx.drawImage(glow(f > 0.6 ? '#ffd890' : f > 0.3 ? '#ff7a2a' : '#7a2a10', 64), p.x - r, p.y - r, r * 2, r * 2); lastC = null; } }
   cx.globalAlpha = 1;
   for (const f of floaters) { cx.globalAlpha = min(1, f.t * 2); cx.fillStyle = f.c; cx.font = 'bold 15px monospace'; cx.textAlign = 'center'; cx.fillText(f.s, f.x, f.y); } cx.globalAlpha = 1;
   // my aim cursor (world)
@@ -1654,7 +1714,7 @@ function v8World(o, T, view) {
     cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.clip();
     const g = cx.createRadialGradient(x, y, r * 0.2, x, y, r); g.addColorStop(0, `rgba(${c0},${rad ? 0.16 : 0.2})`); g.addColorStop(1, `rgba(${c0},${rad ? 0.34 : 0.4})`); cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
     if (rad) radFx(x, y, r, T);
-    for (let i = 0; i < 46; i++) { const h = (i * 7919 + 13) % 997 / 997, h2 = (i * 104729 + 7) % 991 / 991, a = h * TAU + (rad ? T * 0.05 : T * 0.02) * (i % 2 ? 1 : -1), d = sqrt(h2) * r * 0.95; const px = x + cos(a) * d + (rad ? 0 : sin(T * 0.6 + i) * 8), py = y + sin(a) * d + (rad ? 0 : T * 6 % 40 - 20 + 0); cx.fillStyle = `rgba(${rad ? '200,255,120' : '230,248,255'},${0.25 + 0.3 * sin(T * 2 + i)})`; cx.beginPath(); cx.arc(px, py, rad ? 3 + (i % 4) : 2 + (i % 3), 0, TAU); cx.fill(); }
+    const motes = QUAL.radMotes; for (let i = 0; i < motes; i++) { const h = (i * 7919 + 13) % 997 / 997, h2 = (i * 104729 + 7) % 991 / 991, a = h * TAU + (rad ? T * 0.05 : T * 0.02) * (i % 2 ? 1 : -1), d = sqrt(h2) * r * 0.95; const px = x + cos(a) * d + (rad ? 0 : sin(T * 0.6 + i) * 8), py = y + sin(a) * d + (rad ? 0 : T * 6 % 40 - 20 + 0); cx.fillStyle = `rgba(${rad ? '200,255,120' : '230,248,255'},${0.25 + 0.3 * sin(T * 2 + i)})`; cx.beginPath(); cx.arc(px, py, rad ? 3 + (i % 4) : 2 + (i % 3), 0, TAU); cx.fill(); }
     cx.restore();
     cx.strokeStyle = `rgba(${c0},.85)`; cx.lineWidth = 5; cx.setLineDash(rad ? [22, 14] : [4, 12]); cx.lineDashOffset = -T * 20; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.stroke(); cx.setLineDash([]); cx.lineDashOffset = 0;
     cx.save(); cx.translate(x, y); cx.globalAlpha = 0.55; cx.strokeStyle = cx.fillStyle = rad ? '#c8ff70' : '#e6f6ff';
@@ -1683,15 +1743,22 @@ function v8Ship(o, T) {
     if (random() < 0.6) P({ k: 0, x: wx, y: wy, vx: -sa * side * 90 + (random() - 0.5) * 20, vy: ca * side * 90 + (random() - 0.5) * 20, life: 0.3, max: 0.3, s: 2, c: '#cfeeff' }); }
 }
 // ----- HUD: hazard vignette, radar
-const radarK = { r: 2600 };
+const radarK = { r: 2600, bg: null, blip: null, blipT: 0, S: 0 };
+function radarBg(R) {
+  if (radarK.bg && radarK.R === R) return radarK.bg;
+  const S = (R + 4) * 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.translate(S / 2, S / 2);
+  g.fillStyle = 'rgba(4,16,12,.74)'; g.beginPath(); g.arc(0, 0, R + 2, 0, TAU); g.fill(); g.strokeStyle = 'rgba(110,255,170,.55)'; g.lineWidth = 1.5; g.stroke();
+  g.beginPath(); g.arc(0, 0, R, 0, TAU); g.clip();
+  g.strokeStyle = 'rgba(110,255,170,.2)'; g.lineWidth = 1; for (const f of [1 / 3, 2 / 3]) { g.beginPath(); g.arc(0, 0, R * f, 0, TAU); g.stroke(); } g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, -R); g.lineTo(0, R); g.stroke();
+  radarK.bg = c; radarK.R = R; radarK.S = S; return c;
+}
 function v8Hud(o, T) {
   const s = o.s, sh = o.sh; if (s.ph !== 'mission') return;
   if (sh.zk) { const rad = sh.zk === 1, a = 0.16 + 0.07 * sin(T * 4); const g = cx.createRadialGradient(W / 2, H / 2, min(W, H) * 0.3, W / 2, H / 2, max(W, H) * 0.7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, rad ? `rgba(90,255,40,${a + 0.12})` : `rgba(120,200,255,${a + 0.14})`); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     cx.fillStyle = rad ? '#bfff70' : '#d8f2ff'; cx.font = 'bold 16px monospace'; cx.textAlign = 'center'; cx.fillText(rad ? '☢ INSIDE A RADIATION ZONE: the hull is burning, get out' : '❄ INSIDE A COLD ZONE: engines slowed, get out', W / 2, H - 112); }
-  const R = 58, rx = W - 74 - 62 - 14 - R, ry = isTouch ? 300 : 124, k = R / radarK.r;
-  cx.save(); cx.translate(rx, ry); cx.fillStyle = 'rgba(4,16,12,.74)'; cx.beginPath(); cx.arc(0, 0, R + 2, 0, TAU); cx.fill(); cx.strokeStyle = 'rgba(110,255,170,.55)'; cx.lineWidth = 1.5; cx.stroke();
-  cx.beginPath(); cx.arc(0, 0, R, 0, TAU); cx.clip();
-  cx.strokeStyle = 'rgba(110,255,170,.2)'; cx.lineWidth = 1; for (const f of [1 / 3, 2 / 3]) { cx.beginPath(); cx.arc(0, 0, R * f, 0, TAU); cx.stroke(); } cx.beginPath(); cx.moveTo(-R, 0); cx.lineTo(R, 0); cx.moveTo(0, -R); cx.lineTo(0, R); cx.stroke();
+  const R = 58, rx = W - 74 - 62 - 14 - R, ry = isTouch ? 300 : 124, k = R / radarK.r, bg = radarBg(R), S = radarK.S;
+  cx.drawImage(bg, rx - S / 2, ry - S / 2);
+  cx.save(); cx.translate(rx, ry); cx.beginPath(); cx.arc(0, 0, R, 0, TAU); cx.clip();
   const sweep = T * 1.6 % TAU; cx.fillStyle = 'rgba(110,255,170,.08)'; cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, sweep - 0.6, sweep); cx.closePath(); cx.fill();
   const px = o.x, py = o.y, pt = (x, y) => { let dx = (x - px) * k, dy = (y - py) * k, d = hypot(dx, dy), e = 0; if (d > R - 3) { dx *= (R - 3) / d; dy *= (R - 3) / d; e = 1; } return [dx, dy, e]; };
   for (const z of s.zn || []) { const [dx, dy] = [(z[1] - px) * k, (z[2] - py) * k]; cx.fillStyle = z[0] === 0 ? 'rgba(120,255,60,.26)' : 'rgba(130,210,255,.28)'; cx.beginPath(); cx.arc(dx, dy, z[3] * k, 0, TAU); cx.fill(); }
@@ -1783,6 +1850,6 @@ ESPR.overlord = (g, R) => {
   g.fillStyle = '#26363e'; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(150 - k * 56, s * (30 + k * 10), 9, 0, TAU); g.fill(); g.strokeStyle = '#4dffb0'; g.stroke(); }
 };
 
-window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); } };
+window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

@@ -15,7 +15,7 @@ let pidc = 21000;
 const mkC = (name, cr = 0) => ({ pid: ++pidc, ws: { readyState: 0 }, prof: { name, cr, earned: 0, t: {} }, inp: { ax: 0, ay: -300, f: 0, idle: 0, thr: 0.4, rt: -1, mb: 0, ck: 0, sx: 0 }, acts: [] });
 const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.step(); };
 (async () => {
-  check(D.VERSION === 11, 'VERSION 11');
+  check(D.VERSION >= 11, 'VERSION 11+ (' + D.VERSION + ')');
   const RC = D.RR_CFG;
   check(RC.base === 5 && RC.drain.every((v, i) => Math.abs(RC.base * v - i) < 1e-9), `item 1: generator 5/s, each of ${RC.max} squares drains exactly 1/s`);
   const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
@@ -157,7 +157,7 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
 
   try {
     const h = await (await fetch(BASE + '/health')).json();
-    check(h.v === 11, '/health shows v 11 (local ' + h.v + ')');
+    check(h.v >= 11, '/health shows v 11+ (local ' + h.v + ')');
   } catch (e) { check(false, '/health: ' + e.message + ' (is the dev server running v11?)'); }
 
   console.log(ok ? 'V11 TESTS PASSED' : 'V11 TESTS FAILED');
