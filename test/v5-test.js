@@ -86,7 +86,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   dev({ op: 'mission', i: 0, over: { type: 'pirates', level: 4 } }); await sleep(800); dev({ op: 'clear' }); dev({ op: 'ship', v: { inv: 999, x: 0, y: 0 } }); E.seen.clear();
   await sleep(45000);
   let n = 0, bad = []; const t0 = E.seen; const dockT = new Set(D.ETYPES.map((t, i) => t.ports && t.ports.some(p => p.w === 'dock') ? i : -1).filter(i => i >= 0));
-  for (const [id, s] of t0) { if (s.type === 10) continue; n++;
+  for (const [id, s] of t0) { if (s.type === 10) continue; n++; if ([26, 32, 33, 34].includes(s.type)) continue;   // v13: hyperspace invaders, rock-hidden potatoes and cluster-split darts appear mid-field by design
     const edge = Math.min(D.ARENA - Math.abs(s.x), D.ARENA - Math.abs(s.y)), nearDock = s.e.some(q => dockT.has(q[0]) && Math.hypot(q[1] - s.x, q[2] - s.y) < 450);
     if (edge > 450 && !nearDock) bad.push([id, s.type, Math.round(s.x), Math.round(s.y)]); }
   check(n >= 3 && bad.length === 0, `${n} new enemies appeared in 45 s, all at an edge or by a dock (bad: ${JSON.stringify(bad.slice(0, 4))})`);
