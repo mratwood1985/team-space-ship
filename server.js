@@ -31,7 +31,7 @@ const TICK = 30, DT = 1 / TICK, SEND_EVERY = 2;
 const PILOT = 0, GUNR = 1, REPAIR = 2, ENG = 3, SHIELD = 4, GUNL = 5;
 const JOIN_ORDER = [PILOT, GUNL, GUNR, SHIELD, ENG, REPAIR];
 const DRONE_CFG = { dps: 1.7, spd: 255, sep: 34, hold: 10 };   // v6: drone beam dps (was 2.6), top speed (was 340), minimum distance between two drones
-const STV = D.STATION_TYPES, FIGHTERS = [1, 2, 4, 11, 12];   // v8: portless fighter types that fly in squadrons
+const KAMI = new Set(D.V13.KAMI), STV = D.STATION_TYPES, FIGHTERS = [1, 2, 4, 11, 12];   // v8: portless fighter types that fly in squadrons
 function formOff(i, kind, S) { if (kind === 'tri') { const row = floor((Math.sqrt(8 * i + 1) - 1) / 2), col = i - row * (row + 1) / 2; return [-row * S * 0.9, (col - row / 2) * S]; } if (!i) return [0, 0]; const rank = ceil(i / 2), side = i % 2 ? 1 : -1; return [-rank * S * 0.85, side * rank * S * 0.8]; }
 const STRAFE_SPD = 46;
 // v9 engineer throttle: the engines spool toward the set throttle (lag), and throttle above 40% drains the reroute energy pool
@@ -208,7 +208,7 @@ class Room {
     const n = this.mainDone + 1, opts = [];
     const mt = n > 12 ? MAIN_SEQ2[(n - 13) % MAIN_SEQ2.length] : ST.SEQ12[n - 1];
     opts.push({ id: 'm' + n, kind: 'main', level: n, diff: 1, type: mt, planet: this.mkPlanet(), ch: n <= 12 ? n : 0, mod: MAIN_MOD[n] || 'none' });
-    const okT = lv => Object.keys(MTYPES).filter(t => (t !== 'flagship' || n >= 3) && !MTYPES[t].adv && (!MTYPES[t].minL || lv >= MTYPES[t].minL)), allT = lv => Object.keys(MTYPES).filter(t => !MTYPES[t].story && (!MTYPES[t].minL || lv >= MTYPES[t].minL));
+    const okT = lv => Object.keys(MTYPES).filter(t => (t !== 'flagship' || n >= 3) && !MTYPES[t].adv && (!MTYPES[t].minL || lv >= MTYPES[t].minL)), allT = lv => Object.keys(MTYPES).filter(t => !MTYPES[t].story && !MTYPES[t].v13 && (!MTYPES[t].minL || lv >= MTYPES[t].minL));
     for (let d = 0; d < 4; d++) { const lv_ = max(1, max(1, n - 1) + DIFFS[d].lv); opts.push({ id: 's' + this.id(), kind: 'side', level: lv_, diff: d, type: pick(lv_ >= 10 ? allT(lv_) : okT(lv_)), planet: this.mkPlanet(), mod: pick(['none', 'none', 'none', 'asteroids', 'nebula', 'rad', 'cold', 'wells']) }); }
     for (const o of opts) { o.name = o.planet.name; if (o.ch) o.title = ST.CHAPTERS[o.ch].title; }
     this.options = opts; this.votes.clear();
@@ -276,7 +276,7 @@ class Room {
   addEnemy(type, x, y, L, fac, instant, bs) {
     const T = ETYPES[type], hpm = 1 + 0.2 * (L - 1) + 0.01 * (L - 1) * (L - 1);
     // v8: ships grow with the mission level (stations, rocks and the boss keep their own size)
-    const fixed = isStation(type) || type === 10 || type === 5 || type === 18 || type === 19, sc = (T.sc || 1) * (fixed ? 1 : min([1.3, 1.5, 1.55, 1.6][T.sz], 1 + [0.012, 0.022, 0.028, 0.03][T.sz] * (L - 1)));
+    const fixed = T.fix || isStation(type) || type === 10 || type === 5 || type === 18 || type === 19, sc = (T.sc || 1) * (fixed ? 1 : min([1.3, 1.5, 1.55, 1.6][T.sz], 1 + [0.012, 0.022, 0.028, 0.03][T.sz] * (L - 1)));
     const e = { id: this.id(), type, x: clamp(x, -this.bnd()[0] + 80, this.bnd()[0] - 80), y: clamp(y, -this.bnd()[1] + 80, this.bnd()[1] - 80), vx: 0, vy: 0, a: random() * 2 * PI, hp: T.hp * hpm, mhp: T.hp * hpm, r: T.r * sc, sc, pk: Math.sqrt(sc), L, fac: fac || 'dom',
       cd: rnd(0.6, 2.2), warp: instant ? 0 : 0.8, orbit: random() < 0.5 ? 1 : -1, paint: 0, spot: 0, tgt: null, tgtT: 0, sh: 0, shm: 0, shT: 9, bossShip: bs ? 1 : 0 };
     if (T.sh) e.sh = e.shm = T.sh * (1 + 0.12 * (L - 1)) * (T.sz >= 3 && L < 8 ? 0.6 : 1);
@@ -895,12 +895,13 @@ class Room {
       if (e.warp > 0) { e.warp -= DT; continue; }
       if (e.static) { e.vx = 0; e.vy = 0; continue; }
       e.paint -= DT; e.shT += DT; if (e.stun > 0) e.stun -= DT; if (e.imm > 0) e.imm -= DT; const stunned = e.stun > 0;
+      if (this.v13AI(e)) continue;
       if (e.type === 10) { e.x += e.vx * DT; e.y += e.vy * DT; e.a += e.spin * DT; { const [RBX, RBY] = this.bnd(); if (abs(e.x) > RBX - e.r) { e.vx = -e.vx; e.x = clamp(e.x, -RBX + e.r, RBX - e.r); } if (abs(e.y) > RBY - e.r) { e.vy = -e.vy; e.y = clamp(e.y, -RBY + e.r, RBY - e.r); } } if (d2(e, s) < (e.r + g.hr) ** 2 && !s.dead) { this.hitShip(e.x, e.y, 1, 2, null); this.damageEnemy(e, -1, 99); } continue; }
       let sqd = null; if (e.sq !== undefined) { sqd = this.squadInfo(e); if (sqd.lead && sqd.lead !== e) { if (sqd.lead.tgt && !sqd.lead.tgt.dead) { e.tgt = sqd.lead.tgt; e.tgtT = 1; } if (sqd.lead.rush) e.rush = 1; } }
       const tg = this.phase === 'mission' ? this.pickTarget(e) : null; if (!tg) { e.vx *= 0.98; e.vy *= 0.98; e.x += e.vx * DT; e.y += e.vy * DT; continue; }
       const dx = tg.x - e.x, dy = tg.y - e.y, d = hypot(dx, dy) || 1, ta = atan2(dy, dx), spd = T.spd * (1 + 0.015 * L) * (e.rush && d > 1300 ? (T.spd < 80 ? 6 : 2.4) : 1);
       let vx, vy;
-      if (e.type === 18) { // v6 kamikaze bomb ship: closes in, flashes red for ~1.1 s (arming), then dashes straight at its target and detonates on contact
+      if (KAMI.has(e.type)) { // v6 kamikaze bomb ship: closes in, flashes red for ~1.1 s (arming), then dashes straight at its target and detonates on contact
         if (e.kz === undefined) { e.kz = 0; e.kt = 0; }
         if (e.kz === 0) { vx = dx / d * spd; vy = dy / d * spd; if (d < 640) { e.kz = 1; e.kt = 1.15; this.ev('kz', e.id, 1); } }
         else if (e.kz === 1) { vx = dx / d * spd * 0.15; vy = dy / d * spd * 0.15; e.kt -= DT; if (e.kt <= 0) { e.kz = 2; this.ev('kz', e.id, 2); } }
@@ -939,7 +940,7 @@ class Room {
           e.vx = cos(e.a) * e.esp; e.vy = sin(e.a) * e.esp;
         }
       } else {
-        const tf = T.mp ? 0.4 : 3, desired = e.type === 18 ? ta : (e.type === 5 || !T.mp) && T.g && !T.g.turret ? ta : atan2(vy, vx);
+        const tf = T.mp ? 0.4 : 3, desired = KAMI.has(e.type) ? ta : (e.type === 5 || !T.mp) && T.g && !T.g.turret ? ta : atan2(vy, vx);
         if (!stunned && !enginesDown) e.a = wrap(e.a + clamp(wrap((T.mp ? ta : desired) - e.a), -tf * DT, tf * DT));
         const k = min(1, 2 * DT); e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k;
       }
@@ -996,7 +997,7 @@ class Room {
           if (hitP >= 0) { this.damageEnemy(e, hitP, b.dmg * pm); b.hit.push(e.id); if (b.pierce > 0) b.pierce--; else { b.dead = 1; this.ev('x', b.id); break; } }
           else if (inside) { let nk = -1; e.ports.forEach((p, k) => { if (p.hp <= 0 || nk >= 0) return; const [wx, wy] = this.portPos(e, k); if ((wx - b.x) ** 2 + (wy - b.y) ** 2 < (34 * e.pk) ** 2) nk = k; });
             b.dead = 1; if (nk >= 0) this.damageEnemy(e, nk, b.dmg * pm); else this.ev('arm', round(b.x), round(b.y)); this.ev('x', b.id); break; }
-        } else { this.damageEnemy(e, -1, b.dmg * pm); b.hit.push(e.id); if (b.pierce > 0) b.pierce--; else { b.dead = 1; this.ev('x', b.id); break; } }
+        } else { if (e.refl && e.sh > 0) { this.reflectBolt(b, e); break; } this.damageEnemy(e, -1, b.dmg * pm); b.hit.push(e.id); if (b.pierce > 0) b.pierce--; else { b.dead = 1; this.ev('x', b.id); break; } }
       }
     }
     this.bolts = this.bolts.filter(b => !b.dead);
@@ -1020,9 +1021,9 @@ class Room {
         if (p.k === 'fk') break;
         if (e.dead || e.warp > 0 || (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > (e.r + 6) ** 2) continue;
         if (ETYPES[e.type].mp) {
-          if (e.sh > 0) { if (!this.inHull(e, p.x, p.y)) continue; this.damageEnemy(e, -2, p.dmg); }
-          else { let hk = -1, hd = 1e9; e.ports.forEach((q, k) => { if (q.hp <= 0) return; const [wx, wy] = this.portPos(e, k), dd = (wx - p.x) ** 2 + (wy - p.y) ** 2; if (dd < hd) { hd = dd; hk = k; } }); if (hk >= 0 && hd < (60 * e.pk) ** 2) this.damageEnemy(e, hk, p.dmg); else if (!this.inHull(e, p.x, p.y)) continue; }
-        } else this.damageEnemy(e, -1, p.dmg);
+          if (e.sh > 0) { if (!this.inHull(e, p.x, p.y)) continue; this.damageEnemy(e, -2, p.dmg, 1); }
+          else { let hk = -1, hd = 1e9; e.ports.forEach((q, k) => { if (q.hp <= 0) return; const [wx, wy] = this.portPos(e, k), dd = (wx - p.x) ** 2 + (wy - p.y) ** 2; if (dd < hd) { hd = dd; hk = k; } }); if (hk >= 0 && hd < (60 * e.pk) ** 2) this.damageEnemy(e, hk, p.dmg, 1); else if (!this.inHull(e, p.x, p.y)) continue; }
+        } else this.damageEnemy(e, -1, p.dmg, 1);
         if (p.splash) this.splash(p.x, p.y, p.splash, p.dmg * 0.5, e);
         p.dead = 1; this.ev('boom', round(p.x), round(p.y), 0); break;
       }
@@ -1181,7 +1182,7 @@ class Room {
   threats() {
     const s = this.ship, out = [], sr = this.geo().sr;
     for (const b of this.eb) { if (b.dead || b.passed) continue; const rx = s.x - b.x, ry = s.y - b.y, sp = hypot(b.vx, b.vy) || 1, tti = (rx * b.vx + ry * b.vy) / (sp * sp); if (tti < 0 || tti > 2.6) continue; const cx = b.x + b.vx * tti - s.x, cy = b.y + b.vy * tti - s.y; if (cx * cx + cy * cy > (sr + 20) ** 2) continue; out.push({ b, tti, ang: wrap(atan2(b.y - s.y, b.x - s.x) - s.a), wang: atan2(b.y - s.y, b.x - s.x) }); }
-    for (const e of this.enemies) { if (e.dead || e.type !== 18 || !e.kz) continue; const d = hypot(e.x - s.x, e.y - s.y); if (d > 900) continue; out.push({ b: { t: 0, x: e.x, y: e.y, vx: 0, vy: 0, kz: 1 }, tti: d / 500, ang: wrap(atan2(e.y - s.y, e.x - s.x) - s.a), wang: atan2(e.y - s.y, e.x - s.x) }); }
+    for (const e of this.enemies) { if (e.dead || !KAMI.has(e.type) || !e.kz) continue; const d = hypot(e.x - s.x, e.y - s.y); if (d > 900) continue; out.push({ b: { t: 0, x: e.x, y: e.y, vx: 0, vy: 0, kz: 1 }, tti: d / 500, ang: wrap(atan2(e.y - s.y, e.x - s.x) - s.a), wang: atan2(e.y - s.y, e.x - s.x) }); }
     return out.sort((a, b) => a.tti - b.tti);
   }
   // ----- bots -----
@@ -1376,7 +1377,7 @@ function getRoom(code) {
   for (const r of rooms.values()) if (r.pub && r.humans() < 6) return r;
   const r = new Room(rooms.has('PUBLIC') ? newCode() : 'PUBLIC', true); rooms.set(r.code, r); return r;
 }
-const ACTS = new Set(['q', 'e', 'r', 'q2', 'e2', 'r2', 'v', 'b', 'f', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'u1', 'u2', 'u3', 'u4', 'd1', 'd2', 'd3', 'd4', 'z', 'dr']);
+const ACTS = new Set(['q', 'e', 'r', 'q2', 'e2', 'r2', 'v', 'b', 'f', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'u1', 'u2', 'u3', 'u4', 'd1', 'd2', 'd3', 'd4', 'z', 'dr', 'ext']);
 function onMessage(c, m) {
   if (m.t === 'join' && !c.room) {
     const name = String(m.name || '').replace(/[^\w \-\.!?]/g, '').trim().slice(0, 14) || ('Cadet' + (100 + floor(random() * 900)));
@@ -1413,7 +1414,7 @@ function onMessage(c, m) {
 }
 // test-only hooks (enabled with DEV_TOOLS=1): used by the screenshot script and tests to stage scenes
 function devOp(R, c, m) {
-  const s = R.ship;
+  const s = R.ship; if (R.v13Dev(m, c)) return;
   if (m.op === 'setmk') { R.mk = clamp(m.mk | 0, 0, 3); R.resetShip(); for (let r = 0; r < 6; r++) for (let sl = 0; sl < R.mk; sl++) if (!R.ports[r][sl]) R.ports[r][sl] = { id: TREES[TREE_OF[r]].ports[(r + sl) % 3][0], lv: sl + 1, u: {} }; c.dirty = 1; }
   else if (m.op === 'port') { const r = m.r | 0, sl = m.sl | 0; R.ports[r][sl] = { id: String(m.id), lv: m.lv | 0, u: m.u || {} }; if (R.mk <= sl) R.mk = sl + 1; R.resetShip(); c.dirty = 1; }   // v6 dev: install a port directly
   else if (m.op === 'mset') { if (R.mission) Object.assign(R.mission, m.v || {}); }   // v6 dev: tweak the running mission (e.g. fast-forward its timer)
@@ -1471,4 +1472,5 @@ function start() {
   server.listen(PORT, () => console.log('Spacebelts Optional v' + D.VERSION + ' on :' + PORT));
 }
 if (require.main === module) start();
+require('./v13.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, ARENA, SHIELD_DOWN, NSEC, KAMI, isStation, BOLT_SPD });
 module.exports = { Room, buy, botSpend, rooms };

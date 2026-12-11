@@ -1,7 +1,7 @@
 // Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 12;
+const VERSION = 13;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
@@ -415,6 +415,44 @@ const PLANET_C = ['lis', 'thar', 'nox', 'ria', 'dor', 'vex', ' Prime', 'mir', 't
 const PLANET_K = ['rocky', 'ice', 'lava', 'ocean', 'gas', 'desert', 'toxic', 'jungle', 'storm', 'moon', 'ringed', 'city'];
 
 // v11: moving enemy ships that have ports also get 1–3 destroyable engine ports at the stern, and thicker shields
+// ---------- v13: new races, kamikaze family, mega ships, neutral creatures, Fleet Assault ----------
+{
+  const megaPorts = []; const MA = 900, MB = 400;
+  for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, w = ['las', 'flak', 'msl', 'las', 'ion', 'las', 'flak'][i % 7]; megaPorts.push(P_(Math.cos(a) * MA * 0.93, Math.sin(a) * MB * 0.9, a, 1.3, w === 'flak' ? 600 : w === 'msl' ? 820 : w === 'ion' ? 900 : 720, w, 'Hull Battery ' + (i + 1))); }
+  for (let i = 0; i < 10; i++) { const x = -720 + i * 160; megaPorts.push(P_(x, i % 2 ? -110 : 110, i % 2 ? -PI / 2 : PI / 2, 1.4, 700, i % 3 ? 'las' : 'msl', 'Spine Turret ' + (i + 1))); }
+  for (const [x, y] of [[300, -200], [300, 200], [-300, -200], [-300, 200]]) megaPorts.push(P_(x, y, y < 0 ? -PI / 2 : PI / 2, 0, 0, 'dock', 'Mega Hangar', 4));
+  const homePorts = [];
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, w = ['las', 'msl', 'flak', 'ion'][i % 4]; homePorts.push(P_(Math.cos(a) * 545, Math.sin(a) * 545, a, 1.3, w === 'flak' ? 620 : 860, w, 'Bastion ' + (i + 1))); }
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * 2 * PI; homePorts.push(P_(Math.cos(a) * 330, Math.sin(a) * 330, a, PI, 900, i % 2 ? 'msl' : 'las', 'Inner Battery ' + (i + 1))); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + 0.26; homePorts.push(P_(Math.cos(a) * 450, Math.sin(a) * 450, a, 0, 0, 'dock', 'Fleet Dock ' + (i + 1), 6)); }
+  ETYPES.push(
+    { id: 'prism', n: 'Prism Skiff (Vael reflector)', sz: 0, r: 18, hp: 14, sh: 16, spd: 150, want: 380, minL: 99, cr: 4, refl: 1, g: { w: 'las', arc: 0.4, rng: 580, n: 2 } },                 // 24
+    { id: 'prismlancer', n: 'Prism Warden (Vael reflector)', sz: 0, r: 26, hp: 26, sh: 34, spd: 115, want: 480, minL: 99, cr: 7, refl: 1, g: { w: 'msl', arc: 0.8, rng: 720, n: 2 } },   // 25
+    { id: 'kdart', n: 'Dart Kamikaze', sz: 0, r: 11, hp: 5, spd: 230, want: 0, minL: 99, cr: 1, kami: 0.6 },          // 26
+    { id: 'kbomber', n: 'Bomber Kamikaze', sz: 0, r: 24, hp: 28, spd: 125, want: 0, minL: 99, cr: 4, kami: 1.6 },     // 27
+    { id: 'ksiege', n: 'Siege Ram Kamikaze', sz: 1, r: 40, hp: 90, spd: 80, want: 0, minL: 99, cr: 9, kami: 3.2, fix: 1 },   // 28
+    { id: 'kemp', n: 'EMP Kamikaze', sz: 0, r: 16, hp: 12, spd: 160, want: 0, minL: 99, cr: 3, kami: 0.8, emp: 1 },   // 29
+    { id: 'kcluster', n: 'Cluster Kamikaze', sz: 0, r: 20, hp: 18, spd: 135, want: 0, minL: 99, cr: 3, kami: 1.1, cluster: 1 },   // 30
+    { id: 'megaship', n: 'Colossus Mega-Carrier', sz: 3, r: 920, hp: 1, sh: 0, spd: 14, want: 900, minL: 99, cr: 400, mp: 1, php: 34, fix: 1, mega: 1, hull: { k: 'ell', a: MA, b: MB }, ports: megaPorts },   // 31
+    { id: 'potato', n: 'Rock Gulper (space potato)', sz: 0, r: 40, hp: 40, spd: 0, want: 0, minL: 99, cr: 5, fix: 1, neutral: 1 },   // 32
+    { id: 'creature', n: 'Hyperspace Creature', sz: 1, r: 34, hp: 30, spd: 150, want: 0, minL: 99, cr: 6, fix: 1 },   // 33
+    { id: 'hive', n: 'Creature Hive', sz: 2, r: 120, hp: 260, spd: 0, want: 0, minL: 99, cr: 60, fix: 1 },   // 34
+    { id: 'homebase', n: 'Fleet Homebase', sz: 3, r: 600, hp: 1, sh: 300, spd: 0, want: 0, minL: 99, cr: 900, mp: 1, php: 60, fix: 1, hull: { k: 'circ', r: 560 }, ports: homePorts }   // 35
+  );
+}
+const V13 = {
+  PRISM: [24, 25], KAMI: [18, 26, 27, 28, 29, 30], MEGA: 31, POTATO: 32, CRE: 33, HIVE: 34, HOME: 35,
+  ION_BONUS: 0.5, SUN_BONUS: 0.75, WORM_DIFF: 3, WORM_ENEMIES: 3, WORM_REWARD: 4, SWARM_N: 2400, EXT_COST: 20,
+  // Fleet Assault swarm: every ship's orbit is a pure function of (index, seed, time), so the server and every client agree without streaming thousands of positions
+  h: (i, s, k) => { let x = (i * 374761393 + s * 668265263 + k * 1274126177) | 0; x = (x ^ (x >>> 13)) * 1274126177 | 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967295; },
+  swPos(i, t, sw, out) {
+    const h = V13.h, s = sw.seed, c = sw.c[i % sw.c.length], rr = c[2] + 60 + h(i, s, 1) * 820, w = (0.08 + 0.22 * h(i, s, 2)) * (h(i, s, 3) < 0.5 ? 1 : -1) * 420 / (rr + 200), ph = h(i, s, 4) * 2 * PI, a = ph + w * t;
+    const el = 0.75 + 0.25 * h(i, s, 5), x = c[0] + Math.cos(a) * rr, y = c[1] + Math.sin(a) * rr * el;
+    out[0] = x; out[1] = y; out[2] = a + (w > 0 ? PI / 2 : -PI / 2); out[3] = h(i, s, 6) < 0.72 ? 0 : h(i, s, 6) < 0.95 ? 1 : 2; return out;
+  },
+};
+MTYPES.exterm = { n: 'Exterminate the Space Creatures', d: 'Invade their hive: destroy every Hive and the swarm guarding it to wipe this race out', adv: 1, v13: 1 };
+MTYPES.fleet = { n: 'FLEET ASSAULT', d: 'SUICIDE MISSION: thousands of ships circle the motherships of a gigantic enemy homebase. Only a fully upgraded ship can even partially survive', adv: 1, v13: 1 };
 function engPortsFor(T) {
   if (!T || !T.mp || !(T.spd > 0) || !T.ports) return [];
   if (T.ports.some(p => p.w === 'eng')) return [];
@@ -430,7 +468,7 @@ ETYPES.forEach(T => {
 });
 const TREE_SHAPE = [5, 4, 3, 3, 3];
 
-const out = { SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
+const out = { V13, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
   PU_DBL, GUN5, portUps, GEO, secIdx, FX, fxText, ABIL, INNATE, TREES, pyrAllowed, treeStats, infCap, BOT_PORTS, BOT_PATH, DIFFS, MTYPES, WEAP, ETYPES, PLANET_A, PLANET_B, PLANET_C, PLANET_K };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.DEFS = out;
 })(this);
