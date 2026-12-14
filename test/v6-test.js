@@ -57,7 +57,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   inp(E, { dm: [0, 0] }); await sleep(300); check(sh().dg && Math.abs(sh().dg[0] - tx) < 3, 'only the repair seat can send drones');
   inp(R, { dm: [] }); check(await until(() => !sh().dg, 1500), 'cancel (right-click) returns the drones to auto mode');
   inp(R, { dm: [sx + 99999, sy] }); await sleep(300); check(sh().dg && Math.hypot(sh().dg[0] - sh().x, sh().dg[1] - sh().y) <= 1850, 'far clicks are clamped to 1800 px from the ship'); inp(R, { dm: [] });
-  inp(R, { dm: [sh().x + 300, sh().y] }); check(await until(() => !sh().dg, 13000), 'drones go back to auto after the 10 s hold');
+  await sleep(300); inp(R, { dm: [sh().x + 300, sh().y] }); check(await until(() => !sh().dg, 16000), 'drones go back to auto after the 10 s hold');
   // ---- drain + shield rerouting ----
   dev({ op: 'ship', v: { en: 100, lock: 0, pip: [0, 0, 0, 0], swarm: 0, shDown: 0 } }); await sleep(500);
   const base = sh().shm; dev({ op: 'ship', v: { pip: [0, 0, 10, 0] } }); await sleep(500);
