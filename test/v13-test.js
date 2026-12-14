@@ -10,7 +10,7 @@ const room = (over) => { const r = new Room('T' + Math.random().toString(36).sli
 const inv = r => { r.ship.inv = 1e9; r.ship.hull = r.ship.hm = 1e6; };
 const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
 (async () => {
-  check(D.VERSION === 13, 'VERSION 13');
+  check(D.VERSION >= 13, 'VERSION 13+');
   // 1. reflective race
   { const r = room({ type: 'pirates', level: 8 }); inv(r); const e = r.addEnemy(24, r.ship.x + 300, r.ship.y, 8, 'dom', true); e.static = 1; const sh0 = e.sh;
     check(e.refl && e.sh > 0 && D.ETYPES[24].refl, '1: Vael prism ship has a reflective shield');
@@ -109,6 +109,6 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
     check(r.ship.dead, `10: a normal ship is destroyed (after ${(t / 30).toFixed(0)} s)`); check(ms < 8, '10: server tick stays cheap with the swarm (' + ms.toFixed(2) + ' ms/tick)');
     const snapL = JSON.stringify(r.snapshot()).length; check(snapL < 60000, '10: swarm is not streamed ship-by-ship (snapshot ' + snapL + ' bytes)');
     const q = [0, 0, 0, 0], a = V.swPos(5, 10, r.sw, q).slice(), b = V.swPos(5, 10, r.sw, q).slice(); check(a.join() === b.join(), '10: deterministic shared orbit function for the swarm'); }
-  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v === 13, '/health reports v 13'); } catch (e) { check(false, '/health ' + e.message); }
+  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v >= 13, '/health reports v 13+'); } catch (e) { check(false, '/health ' + e.message); }
   console.log(ok ? 'V13 TESTS PASSED' : 'V13 TESTS FAILED'); process.exit(ok ? 0 : 1);
 })();
