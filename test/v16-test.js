@@ -18,6 +18,7 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8'), 
   check(/RS_CAP = \[1\.5, 1\.25, 1, 0\.85\]/.test(gjs) && /cv\.style\.width = W \+ 'px'/.test(gjs) && /setTransform\(DPX, 0, 0, DPY/.test(gjs), 'main canvas: DPR-aware backing store, capped at 1.5, adaptive tiers, uniform scale');
   check(/if \(r !== \(r \| 0\)\) r = /.test(gjs) && /glowC\.size >= 700/.test(gjs), 'glow sprites: fractional radii bucketed, cache capped');
   check(/object-fit:cover/.test(html) && /function mcDraw/.test(gjs), 'mission-card art rendered at its real size (no stretching)');
+  check(/function lift\(c, f\)/.test(gjs) && /const cc = core \? lift\(core, 0\.3\) : lift\(col, 0\.72\)/.test(gjs), 'bullets: brighter near-white core tinted with the bullet\'s own hue (cached glow head, no per-frame gradients)');
   try {
     const puppeteer = require('puppeteer-core'); const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
     const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.setViewport({ width: 1366, height: 768 });
