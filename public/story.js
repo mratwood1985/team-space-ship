@@ -111,14 +111,15 @@ const CALLOUTS = {
   bite: ['finn', 'Those black chunks on the hull? Bite marks. Something is eating our ship. Shoot the biters off; I patch the holes once the hull is above seventy percent.'],
   potato: ['finn', 'A space potato has latched onto the hull and is chewing. Shoot it off, it lets go after a good thumping. Yes, I said that sentence out loud.'],
   cube: ['ember', 'Cube ships! The Tessarine Lattice. Rockets, missiles and bombs just bounce off those facets, so lasers and ion cannons only. Yes, Boomer, that includes your favourite toys.'],
+  worm: ['skids', 'Wormhole! It swallows missiles, bombs and critters, and us too if the engines can\u2019t out-pull it. Full throttle away, Mort, burn! Or ride it in: a nastier rift on the far side of the map, for four times the pay.'],
   tongue: ['boomer', 'Tongue grapple! A creature has its tongue on us and is reeling us in. Shoot the creature or the tongue to cut free, mate.'],
 };
-const CALLOUT_TOAST = { cube: 'Tessarine cubes: rockets, missiles and bombs deflect. Lasers and ion cannons only.', pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
+const CALLOUT_TOAST = { worm: 'Wormhole pull! Stronger engines escape it: throttle up, afterburner, reroute ENGINES.', cube: 'Tessarine cubes: rockets, missiles and bombs deflect. Lasers and ion cannons only.', pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
 // v8: the pilot explains each hazard zone only the first time a run meets it
 const ZONE_LINES = {
   rad: 'Heads up! That green haze is a radioactive cloud. It burns the hull for as long as we sit in it. Cross it fast, or go around.',
   cold: 'Careful, that blue fog is a cold nebula. Everything stiffens up in there and we crawl. Get out quick, or avoid it.',
-  well: 'Gravity well! That purple dot swallows missiles, mines, bombs and drones inside its circle. Lasers and ships are fine, so keep shooting and mind your drones.',
+  well: 'Gravity well! Any rocket, missile, bomb, mine or drone that enters that purple circle never comes back out, and it eats stray bugs and potatoes too. Lasers and ships are fine, so keep shooting and mind your drones.',
 };
 const csId = (ch, k, i) => 'cs_' + ch + '_' + k + '_' + i;
 const csLines = () => { const L = []; for (let c = 1; c <= 12; c++) for (const k of ['pre', 'post']) (CHAPTERS[c][k] || []).forEach((l, i) => L.push([csId(c, k, i), l[0], l[1]])); EPILOGUE.forEach((l, i) => L.push([csId('ep', 'e', i), l[0], l[1]])); INTRO.forEach((l, i) => L.push([csId('intro', 'i', i), l[0], l[1]])); return L; };

@@ -624,7 +624,7 @@ class Room {
     // speed: engineer only. Engines destroyed => slow stall to zero
     if (this.can(ENG)) { const want = clamp(E.thr, 0.25, 1), rr = THR_RATE * (1 + this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'resp')); s.thr += clamp(want - s.thr, -rr * DT, rr * DT); }   // v9: engines spool slowly toward the set throttle
     const zk = this.zoneAt(s.x, s.y), cold = zk === 'cold' ? HAZ.cold.slow : 1, bst = this.portEff(ENG, 'boost');
-    const maxSp = BASE_SPD * (1 - 0.06 * mk) * (1 + this.S(ENG, 'speed') + 0.12 * bst + this.pu(ENG, 'boost', 'speed') + 0.04 * this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'speed')) * this.pipF(0) * (this.bf(ENG, 'stim') ? 1.25 : 1) * (s.kick > 0 ? 1.5 : 1) * cold;
+    const maxSp = BASE_SPD * (1 - 0.06 * mk) * (1 + this.S(ENG, 'speed') + 0.12 * bst + this.pu(ENG, 'boost', 'speed') + 0.04 * this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'speed')) * this.pipF(0) * (this.bf(ENG, 'stim') ? 1.25 : 1) * (s.kick > 0 ? 1.5 : 1) * cold; s.maxSp = maxSp;
     if (up(ENG)) { const cap = s.lock > 0 || stn ? RR_CFG.lockThr : 1, ac = 170 * 0.6 * (1 + 0.6 * this.portEff(ENG, 'flywheel')) * (1 + RR_CFG.acc * this.rrLv(0) * this.pe() + 0.25 * bst + this.pu(ENG, 'boost', 'burn')) * (cold < 1 ? 1.6 : 1) * DT; const tgt = maxSp * min(s.thr, cap) * (s.burn > 0 && s.lock <= 0 ? 1.8 : 1); s.spd += clamp(tgt - s.spd, -ac, ac); }
     else { const tgt = maxSp * this.S(ENG, 'limp') * s.thr; s.spd = s.spd > tgt ? max(tgt, s.spd - 22 * DT) : tgt; }
     const k = min(1, 2.4 * DT);
@@ -1062,7 +1062,7 @@ class Room {
       if (b.dead) continue; b.life -= DT; if (b.life <= 0) { b.dead = 1; if (b.t === 2) this.ev('boom', round(b.x), round(b.y), 0); continue; }
       if (b.home && b.tg && !b.tg.dead) { const a = atan2(b.tg.y - b.y, b.tg.x - b.x), ca = atan2(b.vy, b.vx), na = ca + clamp(wrap(a - ca), -b.home * DT, b.home * DT); b.vx = cos(na) * b.spd; b.vy = sin(na) * b.spd; }
       b.x += b.vx * DT; b.y += b.vy * DT;
-      if (b.t === 1 && this.wells.length && this.wellPull(b)) { b.dead = 1; continue; }
+      if ((b.t === 1 || b.t === 2) && this.wells.length && this.wellPull(b)) { b.dead = 1; continue; }   // v18: enemy missiles and bombs
       for (const Dr of s.drones) if (Dr.on && (Dr.x - b.x) ** 2 + (Dr.y - b.y) ** 2 < (14 + b.r) ** 2) { b.dead = 1; Dr.hp -= b.hv ? 2 : 1; this.ev('pd', round(b.x), round(b.y), b.t); if (Dr.hp <= 0) { Dr.on = 0; Dr.cd = 8; this.ev('boom', round(Dr.x), round(Dr.y), 0); } break; }
       if (b.dead) continue;
       const SD = s.sdr; if (SD.on && (SD.x - b.x) ** 2 + (SD.y - b.y) ** 2 < (26 + b.r) ** 2) { b.dead = 1; SD.hp -= 1; this.ev('pd', round(b.x), round(b.y), b.t); if (SD.hp <= 0) { SD.cd = 10 * (1 - this.pu(REPAIR, 'sdrone', 'respawn')); SD.hp = SD.mhp || 4; } continue; }

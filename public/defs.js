@@ -411,7 +411,7 @@ const STATION_TYPES = [9, 20, 21, 22, 23];
 const isStation = t => STATION_TYPES.includes(t);
 // v8 hazards: zones are circles. Radiation burns the hull (hull points per second); cold slows the ship; gravity wells (aoe radius R, deadly core) swallow physical projectiles only
 const HAZ = { rad: { n: 'Radioactive cloud', dps: 1.5, col: '120,255,60' }, cold: { n: 'Cold nebula', slow: 0.42, col: '110,200,255' } };
-const WELL = { R: 300, core: 26, pull: 640 };
+const WELL = { R: 360, core: 30, pull: 900 };   // v18: stronger and wider (was R 300, pull 640); ordnance that enters never escapes
 const PLANET_A = ['Kor', 'Vel', 'Tha', 'Ix', 'Mor', 'Zan', 'Dra', 'Cyr', 'Ul', 'Esk', 'Bes', 'Nar', 'Ord', 'Yav', 'Kes', 'Tal', 'Ryl', 'Sul', 'Ost', 'Mav'];
 const PLANET_B = ['a', 'o', 'u', 'e', 'i', 'ae', 'ou', 'y'];
 const PLANET_C = ['lis', 'thar', 'nox', 'ria', 'dor', 'vex', ' Prime', 'mir', 'ten', 'gar', 'phos', ' IV', ' VII', 'lune', 'kesh', 'tura', 'zan'];
@@ -485,6 +485,7 @@ const V18 = {
   BLURB: 'A silent race of living geometry. Their teal-and-black cube ships shrug off rockets, missiles and bombs: only lasers and ion cannons hurt them. Big ones are stacks of blocks that break apart as you cut into them.',
   BLOCKS: { 39: 1, 40: 5, 41: 13 },   // blocks per ship (the client draws them; the server sheds them as hp drops)
   FROM_L: 3, SECTOR_P: 0.75, ION_DMG: 7,
+  WORM_PULL: [40, 760, 1.6], WORM_ORD: 0.6, WORM_CORE: 70,   // wormhole pull on the ship: 40 + 760 * (1 - d/R)^1.6 px/s vs the engines' top speed; ordnance inside 60% of its radius is captured
 };
 ETYPES.push(
   { id: 'cubelet', n: 'Tessarine Cubelet', sz: 0, r: 15, hp: 10, spd: 175, want: 360, minL: 99, cr: 3, cube: 1, g: { w: 'las', arc: 0.35, rng: 560, n: 1 } },                // 39

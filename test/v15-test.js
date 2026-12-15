@@ -12,7 +12,7 @@ const tap = r => { const L = []; const e0 = r.ev.bind(r); r.ev = (...a) => { L.p
 const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1, invAt: -1 }, over || {})); r.enemies = []; r.endMission(true); };
 const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = (n >> 8 & 255) / 255, B = (n & 255) / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn; let hh = 0; if (d) hh = mx === R ? ((G - B) / d + 6) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; return [hh * 60, (mx + mn) / 2, d]; };
 (async () => {
-  check(D.VERSION >= 15 && D.ETYPES.length === 39 && D.ETYPES[V.EMPRESS].id === 'empress' && D.ETYPES[V.CRUSHER].id === 'suncrusher' && D.ETYPES[V.PCANNON].id === 'pcannon', 'defs: VERSION 15, Empress / Sun Crusher / Worldbreaker cannon enemy types');
+  check(D.VERSION >= 15 && D.ETYPES.length >= 39 && D.ETYPES[V.EMPRESS].id === 'empress' && D.ETYPES[V.CRUSHER].id === 'suncrusher' && D.ETYPES[V.PCANNON].id === 'pcannon', 'defs: VERSION 15, Empress / Sun Crusher / Worldbreaker cannon enemy types');
   check(['cannonbase', 'cannon', 'finale2', 'jump', 'stay'].every(t => D.MTYPES[t] && D.MTYPES[t].adv), 'new mission types are story-only (never random side missions)');
   // ---- 1. shot colours ----
   check(/gi === GUNL \? 3 : 1/.test(sjs) && /gi === GUNL \? 8 : 5/.test(sjs), '1: LEFT (port, GUNL) cannon fires kind 3 / sniper 8; RIGHT (starboard, GUNR) fires kind 1 / sniper 5');

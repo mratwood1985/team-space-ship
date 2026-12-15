@@ -238,7 +238,7 @@ module.exports = function install(Room, H) {
     if (this.worm) { const w = this.worm; w.t -= DT; if (w.t <= 0) { this.ev('wormx', w.x, w.y); this.worm = null; }
       else { const pullIt = (o, f) => { const dx = w.x - o.x, dy = w.y - o.y, d = hypot(dx, dy) || 1; if (d > w.R) return false; if (d < 70) return true; const pv = (30 + 520 * (1 - d / w.R) ** 2) * f * DT; o.x += dx / d * pv; o.y += dy / d * pv; return false; };
         for (const e of this.enemies) { if (e.dead || ETYPES[e.type].mp || e.type === V.HIVE) continue; if (pullIt(e, 1)) { e.dead = 1; this.ev('wsuck', round(e.x), round(e.y)); } }
-        if (pullIt(s, 1)) return this.enterWorm(); } }
+        if (this.v18WormShip ? this.v18WormShip(w) : pullIt(s, 1)) return this.enterWorm(); } }
     // 6: a creature race invades out of hyperspace
     if (M.invAt > 0 && M.time > M.invAt) { M.invAt = -1; this.invade(); }
     if (M.type === 'exterm') { const hives = this.enemies.filter(e => e.type === V.HIVE && !e.dead).length, cre = this.enemies.filter(e => e.type === V.CRE && !e.dead).length; M.stl = hives; if (!hives && cre <= 2) return this.endMission(true); }

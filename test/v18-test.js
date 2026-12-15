@@ -71,6 +71,30 @@ SECT.cubes = async () => {
   check(ST.CALLOUTS.cube && /lasers and ion/.test(ST.CALLOUTS.cube[1]) && VIDX.co_cube, '4: voiced one-time callout explains the immunity');
   check(/function v18DrawEnemy/.test(gjs) && /cubeSprite/.test(gjs) && /TESSARINE SPACE/.test(gjs), '4: client draws teal-and-black block ships, broken-off blocks and the map label');
 };
+// ---- 5. gravity wells + wormholes ----
+SECT.wells = async () => {
+  const WELL = D.WELL; check(WELL.R >= 340 && WELL.pull >= 800, `5: wells are wider and stronger (R ${WELL.R}, pull ${WELL.pull})`);
+  const r = mk(); r.startMission(Object.assign({}, r.options[0], { wormAt: -1, invAt: -1 })); r.enemies = []; const s = r.ship; s.inv = 999;
+  const w = { x: s.x + 1200, y: s.y, R: WELL.R }; r.wells = [w];
+  let esc = 0, n = 0; for (const [vx, vy, ox, oy] of [[700, 0, -340, -150], [700, 0, -340, 150], [0, 700, 0, -350], [-700, 0, 330, 60], [600, 300, -250, -250]]) {
+    const p = { id: r.id(), x: w.x + ox, y: w.y + oy, vx, vy, spd: 700, home: 0, tgt: null, dmg: 3, life: 3, k: 'hm', splash: 0 }; r.pp.push(p); n++; let out = 0, inside = 0;
+    for (let i = 0; i < 120 && !p.dead; i++) { r.step(); const d = Math.hypot(p.x - w.x, p.y - w.y); if (d < w.R) inside = 1; else if (inside) out = 1; } if (out || !p.dead) esc++; }
+  check(esc === 0, `5: fast missiles grazing the well are captured and swallowed (${n - esc}/${n}, none escape)`);
+  const pot = r.addEnemy(D.V13.POTATO, w.x + 250, w.y, 5, 'neu', true), cre = r.addEnemy(D.V13.CRE, w.x - 240, w.y + 60, 5, 'cre', true); cre.race = 0; steps(r, 5);
+  check(pot.dead && cre.dead, '5: neutral potatoes and hyperspace creatures get dragged in and swallowed');
+  const ft = r.addEnemy(1, w.x + 200, w.y, 5, 'dom', true), x0 = ft.x; r.step(); check(!ft.dead, '5: ordinary ships are not pulled by wells (lasers and ships are fine)');
+  // wormhole vs engines
+  const r2 = mk(); r2.startMission(Object.assign({}, r2.options[0], { wormAt: -1, invAt: -1 })); r2.enemies = []; const s2 = r2.ship; s2.inv = 999; r2.worm = { x: s2.x + 600, y: s2.y, R: 950, t: 28 }; r2.step();
+  const wp = s2.wp; check(wp && wp[0] > 0 && wp[1] > wp[0], `5: wormhole pull at 600 (${wp && wp[0]}) < full engines (${wp && wp[1]}): you can climb out`);
+  s2.lock = 5; r2.step(); check(s2.wp[1] < s2.wp[0], `5: with the power locked out (25% thrust: ${s2.wp[1]}) the pull (${s2.wp[0]}) wins`);
+  const snap = r2.snapshot(); check(snap.sh.wp && snap.sh.wp.length === 3, '5: the snapshot sends pull vs engines for the HUD warning');
+  const pm = { id: r2.id(), x: r2.worm.x - 400, y: r2.worm.y, vx: -700, vy: 0, spd: 700, home: 0, tgt: null, dmg: 3, life: 4, k: 'hm', splash: 0 }; r2.pp.push(pm); for (let i = 0; i < 120 && !pm.dead; i++) r2.step();
+  check(pm.dead && Math.hypot(pm.x - r2.worm.x, pm.y - r2.worm.y) < 200, '5: a missile flying away from the wormhole is still dragged in');
+  const r3 = mk(); r3.startMission(Object.assign({}, r3.options[0], { wormAt: -1, invAt: -1 })); r3.enemies = []; r3.ship.inv = 999; r3.ship.lock = 20; r3.worm = { x: r3.ship.x + 300, y: r3.ship.y, R: 950, t: 28 }; const m0 = r3.mission.id;
+  for (let i = 0; i < 300 && r3.mission && r3.mission.id === m0; i++) r3.step(); check(r3.mission && r3.mission.worm === 1, '5: too weak to escape -> sucked through into a Wormhole Rift (harder, 4x pay, relocated)');
+  check(ST.CALLOUTS.worm && VIDX.co_worm && /4x pay|four times/.test(ST.CALLOUTS.worm[1] + gjs) && /WORMHOLE PULL/.test(gjs), '5: voiced warning + on-ship pull meter explain the danger and the outcome');
+  check(/never comes back out/.test(ST.ZONE_LINES.well) && /bugs and potatoes/.test(ST.ZONE_LINES.well), '5: the pilot\'s well briefing explains the new rules');
+};
 module.exports = SECT;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();
