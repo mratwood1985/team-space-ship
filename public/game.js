@@ -2,7 +2,7 @@
 (() => {
 const $ = id => document.getElementById(id);
 const cv = $('c'), cx = cv.getContext('2d');
-const { sin, cos, atan2, hypot, min, max, abs, PI, random, floor, round, sqrt, exp } = Math;
+const { sin, cos, atan2, hypot, min, max, abs, PI, random, floor, round, sqrt, exp, ceil } = Math;
 const TAU = PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
 const lerp = (a, b, t) => a + (b - a) * t, lerpA = (a, b, t) => a + wrap(b - a) * t;
@@ -24,7 +24,7 @@ const COMMON = 'Your station destroyed? Ask the Repair crew to click it. <b>If t
 
 // ---------- state ----------
 let ws = null, me = { role: -1, cr: 0, tr: null, code: '', pid: 0 }, snaps = [], offset = null, lastSnap = null, cur = null;
-let W = 0, H = 0, DPR = 1, Z = 1, camX = 0, camY = 0, shake = 0, flash = 0, flashC = '#f00';
+let W = 0, H = 0, DPR = 1, DPX = 1, DPY = 1, Z = 1, camX = 0, camY = 0, shake = 0, flash = 0, flashC = '#f00';
 const bolts = new Map(), parts = [], partPool = [];
 let joined = false, prefRole = -1, wantedRoom = new URLSearchParams(location.search).get('room') || new URLSearchParams(location.search).get('ship') || (location.pathname.match(/^\/r\/(\w+)/) || [])[1] || '';
 let cid = localStorage.getItem('tss_cid'); if (!cid) { cid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('tss_cid', cid); }
@@ -447,18 +447,31 @@ function drawStars() {
   cx.globalAlpha = 1;
 }
 const neb = document.createElement('canvas'); neb.width = neb.height = 512; { const g = neb.getContext('2d'); for (let i = 0; i < 9; i++) { const x = random() * 512, y = random() * 512, r = 80 + random() * 160, col = ['#3a1a6a', '#6a1a3a', '#1a3a6a', '#2a1050'][i % 4]; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, col + '40'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); } } }
-const glowC = {}; function glow(col, r) { if (col.length === 4) col = '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3]; const k = col + r; if (glowC[k]) return glowC[k]; const c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, col); gr.addColorStop(0.35, col + '88'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return glowC[k] = c; }
+// v16: glow sprites are cached per (colour, radius). Fractional radii are bucketed (callers pass a destination size) and colours are
+// snapped to a 5-bit-per-channel grid (±4/255: invisible on a soft glow), so pulsing/variant/power-tinted glows reuse sprites instead of
+// creating a new canvas + gradient every frame; the cache is also capped (oldest dropped) so a long session cannot grow it without bound.
+const glowC = new Map(), GQ = c => { const v = parseInt(c.slice(1), 16), q = x => min(255, round(x / 8) * 8).toString(16).padStart(2, '0'); return '#' + q(v >> 16 & 255) + q(v >> 8 & 255) + q(v & 255); };
+function glow(col, r) { if (r !== (r | 0)) r = r < 16 ? ceil(r) : r < 64 ? ceil(r / 4) * 4 : ceil(r / 16) * 16; if (col.length === 4) col = '#' + col[1] + col[1] + col[2] + col[2] + col[3] + col[3]; if (col.length === 7 && col[0] === '#') col = GQ(col); const k = col + r; let c = glowC.get(k); if (c) return c;
+  if (glowC.size >= 700) { let n = 0; for (const kk of glowC.keys()) { glowC.delete(kk); if (++n >= 200) break; } }
+  c = document.createElement('canvas'); c.width = c.height = r * 2; const g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, col); gr.addColorStop(0.35, col + '88'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); glowC.set(k, c); return c; }
 // v12: stay at full quality unless FPS sits well below 50 on a weak machine
-const QUAL = { parts: 1500, radMotes: 46, starLayers: 3, low: 0, lowT: 0, okT: 0 };
+const QUAL = { parts: 1500, radMotes: 46, starLayers: 3, low: 0, lowT: 0, okT: 0, lv: 0, failAt: [0, 0, 0, 0], dpr: 0 };
+// v16: render-resolution tiers (backing-store scale). Tier 0 = crisp (devicePixelRatio, capped at 1.5 and a ~4.2 MP budget);
+// a weak machine steps down to 1.25, then 1.0 (CSS pixels), then 0.85 before anything else is cut. Uniform X/Y scale always.
+const RS_CAP = [1.5, 1.25, 1, 0.85], RS_BUDGET = 4.2e6;
+function renderScale() { const dpr = devicePixelRatio || 1, cap = RS_CAP[QUAL.lv]; let s = min(dpr, cap); if (cap >= 1 && W * H * s * s > RS_BUDGET) s = max(min(1, dpr), sqrt(RS_BUDGET / (W * H))); return s; }
 function qualTick(dt, fpsNow) {
-  if (fpsNow < 40) { QUAL.lowT += dt; QUAL.okT = 0; } else if (fpsNow > 55) { QUAL.okT += dt; QUAL.lowT = 0; } else { QUAL.lowT = max(0, QUAL.lowT - dt * 0.5); QUAL.okT = max(0, QUAL.okT - dt * 0.5); }
-  if (!QUAL.low && QUAL.lowT > 1.5) applyQual(1);
-  else if (QUAL.low && QUAL.okT > 1.5) applyQual(0);
+  if (QUAL.lock) return;
+  if ((devicePixelRatio || 1) !== QUAL.dpr) { QUAL.dpr = devicePixelRatio || 1; resize(); }   // moved to another monitor / browser zoom
+  if (fpsNow < 40) { QUAL.lowT += dt; QUAL.okT = 0; } else if (fpsNow > 56) { QUAL.okT += dt; QUAL.lowT = 0; } else { QUAL.lowT = max(0, QUAL.lowT - dt * 0.5); QUAL.okT = max(0, QUAL.okT - dt * 0.5); }
+  const now = performance.now();
+  if (QUAL.lowT > 1.5 && QUAL.lv < 3 && !(QUAL.lv >= 2 && fpsNow > 30)) { QUAL.failAt[QUAL.lv] = now; applyQual(QUAL.lv + 1); QUAL.lowT = 0; fps = 48; }
+  else if (QUAL.okT > 4 && QUAL.lv > 0 && now - QUAL.failAt[QUAL.lv - 1] > 45000) { applyQual(QUAL.lv - 1); QUAL.okT = 0; }
 }
-function applyQual(low) {
-  QUAL.low = low; QUAL.parts = low ? 900 : 1500; QUAL.radMotes = low ? 30 : 46; QUAL.starLayers = low ? 2 : 3;
-  const cap = low ? 1.25 : (isTouch ? 1.5 : 2);
-  if (min(devicePixelRatio || 1, cap) !== DPR) resize();
+function applyQual(lv) {
+  lv = typeof lv === 'number' ? lv : lv ? 1 : 0; QUAL.lv = clamp(lv, 0, 3);
+  const low = QUAL.lv > 0; QUAL.low = low ? 1 : 0; QUAL.parts = low ? 900 : 1500; QUAL.radMotes = low ? 30 : 46; QUAL.starLayers = low ? 2 : 3;
+  resize();
 }
 
 // ---------- net ----------
@@ -764,6 +777,17 @@ function upFoot() {
 }
 
 // ----- star map -----
+// v16: mission-card art is rendered at the card's real on-screen size (x devicePixelRatio, cap 2) with uniform scaling,
+// so planets stay round at every window width instead of being stretched into the 84px-tall slot.
+function mcDraw(c, o) {
+  if (!o) return; const cw = c.clientWidth || 240, ch = c.clientHeight || 84, d = min(devicePixelRatio || 1, 2), bw = round(cw * d), bh = round(ch * d);
+  if (c.width !== bw) c.width = bw; if (c.height !== bh) c.height = bh; c.dataset.w = cw;
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); const sc = max(cw / 512, ch / 512); g.drawImage(neb, 0, 0, cw / sc, ch / sc, 0, 0, cw, ch);
+  g.fillStyle = '#fff'; for (let i = 0; i < 30; i++) g.fillRect((i * 97) % cw, (i * 53) % ch, 1, 1);
+  const ps = ch * 1.333; g.drawImage(planetCanvas(o.planet), cw / 2 - ps / 2, ch * 0.483 - ps / 2, ps, ps);
+}
+function mcRefit() { const s = lastSnap; if (!s || !s.opts) return; $('mcards').querySelectorAll('canvas[data-pl]').forEach(c => { if (+c.dataset.w !== c.clientWidth) mcDraw(c, s.opts[+c.dataset.pl]); }); }
+addEventListener('resize', () => setTimeout(mcRefit, 50));
 function renderMap(s) {
   const wt = (s.wait || []).map(n => esc9(n)); $('maph').innerHTML = '★ STAR MAP · choose the next mission · <span class="y">' + (wt.length ? 'waiting for ' + wt.join(', ') : 'everyone voted: launching…') + '</span>';
   const hum = s.crew.filter(c => !c[1]).length;
@@ -771,7 +795,7 @@ function renderMap(s) {
   const key = s.opts.map(o => o.id).join() + '|' + JSON.stringify(s.votes) + s.my;
   galSetup(); galTip(); if (renderMap.key === key) return; renderMap.key = key;
   $('mcards').innerHTML = s.opts.map((o, i) => { const v = s.votes[o.id] || 0, M = MTYPES[o.type]; return `<div class="mc ${o.kind} ${s.my === o.id ? 'voted' : ''}" data-id="${o.id}"><canvas width="240" height="120" data-pl="${i}"></canvas><span class="${o.kind === 'main' ? 'y' : 'small'}">${o.kind === 'main' ? '★ MAIN MISSION' : '◇ SIDE MISSION'}</span> · <span class="d${o.diff}">${DIFFS[o.diff].n}</span> · Lv ${o.level}<b>${o.title ? (o.ch ? 'Ch.' + o.ch + ' · ' : '') + o.title + ' — ' : ''}${o.planet.name}</b><span class="c">${M.n}</span><br><span class="small">${M.d}${o.mod && o.mod !== 'none' ? ' · ' + (MODL[o.mod] || '☄ ' + o.mod) : ''}</span><br><span class="small" style="color:${o.level > EFIRE_WEAK_LV ? '#f99' : '#9cf'}">${o.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '% (levels 1–' + EFIRE_WEAK_LV + ')'}</span><br><span class="small">Reward ×${DIFFS[o.diff].m}${o.diff >= 2 || o.kind === 'main' ? ' · +1 ◆ core' : ''}</span>${v13Card(o)}<br><span class="v">${v ? '▮'.repeat(min(v, 12)) + ' ' + v : ''}</span></div>`; }).join('');
-  $('mcards').querySelectorAll('canvas[data-pl]').forEach(c => { const o = s.opts[+c.dataset.pl], g = c.getContext('2d'); g.drawImage(neb, 0, 0, 240, 120); for (let i = 0; i < 30; i++) { g.fillStyle = '#fff'; g.fillRect((i * 97) % 240, (i * 53) % 120, 1, 1); } g.drawImage(planetCanvas(o.planet), 40, -22, 160, 160); });
+  $('mcards').querySelectorAll('canvas[data-pl]').forEach(c => mcDraw(c, s.opts[+c.dataset.pl]));
   $('mcards').querySelectorAll('.mc').forEach(d => d.onclick = () => { const op = s.opts.find(q => q.id === d.dataset.id); if (op && op.type === 'fleet') return v13Suicide(op.id); send({ t: 'vote', id: d.dataset.id }); SFX.ui(); });
 }
 function phaseChange(from, to, s) {
@@ -1072,7 +1096,7 @@ $('b-inv').onclick = invite; $('b-role').onclick = () => togglePanel('rolesp'); 
 $('b-mute').onclick = () => setMute(!A.muted); $('b-mus').onclick = () => setMusic(!A.music);
 
 // ---------- render ----------
-function resize() { DPR = min(devicePixelRatio || 1, QUAL.low ? 1.25 : (isTouch ? 1.5 : 2)); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; Z = clamp(min(W, H) / (isTouch ? 1010 : 1330) * (W > H ? 1 : 1.1), 0.26, 1); }
+function resize() { W = innerWidth; H = innerHeight; DPR = renderScale(); const bw = max(1, round(W * DPR)), bh = max(1, round(H * DPR)); if (cv.width !== bw) cv.width = bw; if (cv.height !== bh) cv.height = bh; cv.style.width = W + 'px'; cv.style.height = H + 'px'; DPX = bw / W; DPY = bh / H; Z = clamp(min(W, H) / (isTouch ? 1010 : 1330) * (W > H ? 1 : 1.1), 0.26, 1); }
 addEventListener('resize', resize); resize();
 let lastT = performance.now(), fps = 60, bgPlanet = null;
 function frame(now) {
@@ -1083,11 +1107,14 @@ function frame(now) {
   for (const [id, b] of bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) bolts.delete(id); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) floaters.splice(i, 1); }
   if (bannerT > 0) { bannerT -= dt; $('banner').style.opacity = min(1, bannerT * 2); } else $('banner').style.opacity = 0;
-  draw(dt, now / 1000); mgFrame(dt);
+  // v16: on the star-map screen the world behind the panel is only scenery: repaint it (and the galaxy map) at ~30 fps
+  if (mapOpen()) { if (now - lastDrawT < 31) { mgFrame(dt); return; } galDraw(); }
+  lastDrawT = now; draw(min(0.05, (now - lastDrawW) / 1000), now / 1000); lastDrawW = now; mgFrame(dt);
 }
+let lastDrawT = 0, lastDrawW = performance.now(); const mapEl = $('map'); function mapOpen() { return !mapEl.classList.contains('hide'); }
 requestAnimationFrame(frame);
 function draw(dt, T) {
-  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.fillStyle = '#04050c'; cx.fillRect(0, 0, W, H);
+  cx.setTransform(DPX, 0, 0, DPY, 0, 0); cx.fillStyle = '#04050c'; cx.fillRect(0, 0, W, H);
   const o = cur; if (o) { camX = lerp(camX, o.x + o.sh.vx * 0.25, min(1, dt * 6)); camY = lerp(camY, o.y + o.sh.vy * 0.25, min(1, dt * 6)); }
   shake *= 0.88; const sx = (random() - .5) * shake, sy = (random() - .5) * shake;
   // background
@@ -2287,9 +2314,12 @@ const KIND_COL = { haven: '#7dffa0', planet: '#8fc4ff', station: '#c8d4e0', conv
 function galSetup() {
   if (GAL.cv) return; const c = document.createElement('canvas'); c.id = 'galaxy'; c.width = 1000; c.height = 620; c.style.cssText = 'width:100%;max-width:1000px;display:block;margin:8px auto 0;border:1px solid #5a3a20;border-radius:10px;background:#04030a;cursor:pointer';
   const tip = document.createElement('div'); tip.id = 'galtip'; tip.className = 'small'; tip.style.cssText = 'text-align:center;min-height:2.6em;color:#ffe9a0;margin-top:4px';
-  const sub = $('mapsub'); sub.parentNode.insertBefore(c, sub.nextSibling); c.parentNode.insertBefore(tip, c.nextSibling); GAL.cv = c;
-  const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };
-  const hit = ev => { const [x, y] = pos(ev); let best = -1, bd = 30 * 30; for (const n of GAL.nodes) { const d = (n[3] - x) ** 2 + (n[4] - y) ** 2; if (d < bd) { bd = d; best = n[0]; } } return best; };
+  const bar = document.createElement('div'); bar.id = 'galbar'; bar.style.cssText = 'display:flex;justify-content:center;gap:8px;margin-top:8px';
+  bar.innerHTML = '<button id="galz" class="btn" style="font-size:12px;padding:4px 12px;cursor:pointer;background:#1a1208;color:#ffe9a0;border:1px solid #fa4;border-radius:7px"></button>';
+  const sub = $('mapsub'); sub.parentNode.insertBefore(bar, sub.nextSibling); bar.parentNode.insertBefore(c, bar.nextSibling); c.parentNode.insertBefore(tip, c.nextSibling); GAL.cv = c; c.style.marginTop = '6px';
+  $('galz').onclick = () => { galZoom(GV.mode === 'near' ? 'all' : 'near'); SFX.ui(); }; galZoomLabel();
+  const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };   // canvas units; nodes are hit-tested in their on-screen (zoomed) positions
+  const hit = ev => { const [x, y] = pos(ev); let best = -1, bd = (30 * max(1, GV.k)) ** 2; for (const n of GAL.vn) { const d = (n[3] - x) ** 2 + (n[4] - y) ** 2; if (d < bd) { bd = d; best = n[0]; } } return best; };
   c.onmousemove = ev => { GAL.hover = hit(ev); galTip(); };
   c.onclick = ev => { const id = hit(ev), s = lastSnap; if (id < 0 || !s || !s.opts) return; const op = s.opts.find(o => o.node === id && o.type !== 'fleet') || s.opts.find(o => o.node === id); if (!op) { toast('🚫 Out of range: you can only travel to locations adjacent to you (or confront the Source with the jump intel)', '#f99'); return; }
     if (op.type === 'fleet' && op.suicide && !op.allied) return v13Suicide(op.id); send({ t: 'vote', id: op.id }); SFX.ui(); };
@@ -2301,20 +2331,45 @@ function galTip() {
   $('galtip').innerHTML = `<b style="color:${KIND_COL[n[2]]}">${KIND_ICON[n[2]] || '●'} ${esc9(n[1])}</b> · ${D.V15.KINDS[n[2]] || n[2]} · ${st} · threat <span class="d${n[8]}">${DIFFS[n[8]].n}</span>${n[6] & 1 ? ' · <b style="color:#fa4">⚠ under counter-attack</b>' : ''}${n[6] & 2 ? ` · <b style="color:#f6d">🌀 infested by the Space ${esc9((s.x13 && s.x13.races && s.x13.races[n[7]] && s.x13.races[n[7]][0]) || 'creatures')}</b>` : ''}<br>` +
     (n[0] === g.at ? '<b style="color:#7ff">▲ YOU ARE HERE</b>' : op ? `<b class="y">${esc9(op.title || MTYPES[op.type].n)}</b> · Lv ${op.level} · ${MTYPES[op.type] ? MTYPES[op.type].n : op.type} · click to vote` : '<span style="color:#888">not adjacent: out of range</span>');
 }
-function galDraw() {
-  const s = lastSnap, g = GAL.gx, c = GAL.cv; if (!c || !g || $('map').classList.contains('hide')) return; const x = c.getContext('2d'), T = performance.now() / 1000;
-  x.fillStyle = '#04030a'; x.fillRect(0, 0, 1000, 620); x.globalAlpha = 0.55; x.drawImage(neb, 0, 0, 1000, 620); x.globalAlpha = 1;
+// v16: the galaxy map is drawn as a cached static layer (background, lanes, nodes, labels, legend: rebuilt only when the map data,
+// options, votes, hover or size change) plus a light animated layer (marching lanes, pulses, orbiting spores) at ~20 fps.
+// Backing store follows devicePixelRatio (cap 1.5) at the canvas' real display size, so it stays crisp and never stretches.
+const GALS = { st: null, key: '', last: 0, bw: 0, bh: 0 };
+// v16: zoom. Default = CLOSE view framed on the crew's location + its neighbours (the next ring peeks in at the edges);
+// Z or the button toggles the WHOLE GALAXY view. Smoothly animated; re-centres after travel / wormhole relocation.
+const GV = { mode: 'near', cx: 500, cy: 310, s: 1, tcx: 500, tcy: 310, ts: 1, k: 1, at: -1, g: 0, t: 0, init: 0 };
+GAL.vn = [];
+function galZoomLabel() { const b = $('galz'); if (b) b.innerHTML = GV.mode === 'near' ? '🔭 Whole galaxy <span style="opacity:.7">[Z]</span>' : '🔍 Close view <span style="opacity:.7">[Z]</span>'; }
+function galZoom(m) { GV.mode = m; galTarget(); galZoomLabel(); GALS.last = 0; }
+function galTarget() {
+  const g = GAL.gx; GV.tcx = 500; GV.tcy = 310; GV.ts = 1; if (!g || GV.mode === 'all') return;
+  const N = new Map(GAL.nodes.map(n => [n[0], n])), A = N.get(g.at); if (!A) return;
+  let x0 = A[3], x1 = A[3], y0 = A[4], y1 = A[4]; const inc = n => { if (!n) return; x0 = min(x0, n[3]); x1 = max(x1, n[3]); y0 = min(y0, n[4]); y1 = max(y1, n[4]); };
+  for (const [a, b] of g.e) { if (a === g.at) inc(N.get(b)); else if (b === g.at) inc(N.get(a)); }
+  const s0 = lastSnap; if (s0 && s0.opts) for (const o of s0.opts) if (o.node != null && o.type !== 'fleet') inc(N.get(o.node));   // anything we can vote for stays on screen
+  const w = max(x1 - x0 + 190, 380), h = max(y1 - y0 + 170, 236), sc = clamp(min(1000 / w, 620 / h), 1, 2.4);
+  const hw = 500 / sc, hh = 310 / sc; GV.ts = sc; GV.tcx = clamp((x0 + x1) / 2, hw, 1000 - hw); GV.tcy = clamp((y0 + y1) / 2 + 8, hh, 620 - hh);
+}
+function galView(dt) {   // returns true while the camera is still moving
+  const g = GAL.gx; if (g !== GV.g) { const first = !GV.g; GV.g = g; if (g && g.at !== GV.at) { if (GV.at >= 0) GV.mode = 'near'; GV.at = g.at; galZoomLabel(); } galTarget(); if (first) { GV.cx = GV.tcx; GV.cy = GV.tcy; GV.s = GV.ts; } }
+  const f = 1 - Math.exp(-dt * 7); GV.cx += (GV.tcx - GV.cx) * f; GV.cy += (GV.tcy - GV.cy) * f; GV.s += (GV.ts - GV.s) * f;
+  const moving = abs(GV.tcx - GV.cx) * GV.s > 0.4 || abs(GV.tcy - GV.cy) * GV.s > 0.4 || abs(GV.ts - GV.s) > 0.004; if (!moving) { GV.cx = GV.tcx; GV.cy = GV.tcy; GV.s = GV.ts; }
+  GV.k = 1 + (GV.s - 1) * 0.32;   // nodes/labels grow a little when zoomed in (positions spread fully)
+  GAL.vn = GAL.nodes.map(n => { const q = n.slice(); q[3] = (n[3] - GV.cx) * GV.s + 500; q[4] = (n[4] - GV.cy) * GV.s + 310; return q; });
+  return moving;
+}
+function galPt(id) { const c = GAL.cv, n = GAL.vn.find(q => q[0] === id); if (!c || !n) return null; const r = c.getBoundingClientRect(); return { x: r.left + n[3] * r.width / 1000, y: r.top + n[4] * r.height / 620, vis: n[3] > 0 && n[3] < 1000 && n[4] > 0 && n[4] < 620 }; }
+addEventListener('keydown', e => { if ((e.key === 'z' || e.key === 'Z') && GAL.cv && mapOpen() && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { galZoom(GV.mode === 'near' ? 'all' : 'near'); } });
+function galSize() {
+  const c = GAL.cv, cw = c.clientWidth || 1000, d = min(devicePixelRatio || 1, RS_CAP[QUAL.lv] || 1, 1.5), bw = max(200, round(cw * d)), bh = round(bw * 620 / 1000);
+  if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; GALS.key = ''; } return [bw / 1000, bh / 620];
+}
+function galStatic(x, g, s, N, opNodes) {
+  x.fillStyle = '#04030a'; x.fillRect(0, 0, 1000, 620); x.globalAlpha = 0.55; x.drawImage(neb, 0, 0, 512, 512 * 620 / 1000, 0, 0, 1000, 620); x.globalAlpha = 1;
   for (let i = 0; i < 160; i++) { x.fillStyle = i % 9 ? 'rgba(255,255,255,.5)' : '#ffe9c0'; x.fillRect((i * 271) % 1000, (i * 137 + (i % 7) * 31) % 620, i % 13 ? 1 : 2, i % 13 ? 1 : 2); }
-  const N = new Map(GAL.nodes.map(n => [n[0], n])), opNodes = new Map(); if (s && s.opts) for (const o of s.opts) if (o.node != null) opNodes.set(o.node, o);
-  // lanes
-  for (const [a, b] of g.e) { const A = N.get(a), B = N.get(b); if (!A || !B) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed', near = (a === g.at || b === g.at);
-    x.strokeStyle = !live ? 'rgba(120,120,120,.18)' : near ? 'rgba(255,233,160,.75)' : A[5] === 'free' && B[5] === 'free' ? 'rgba(110,230,255,.4)' : 'rgba(255,120,120,.22)'; x.lineWidth = near ? 2.5 : 1.4; x.setLineDash(near ? [8, 6] : []); x.lineDashOffset = -T * 20; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
-  x.setLineDash([]);
-  // secret jump intel line to the Source
-  { const A = N.get(g.at), B = N.get(g.src); if (A && B && g.arc !== 'peace' && g.arc !== 'peace2') { x.strokeStyle = g.arc === 'source' ? 'rgba(120,255,200,.8)' : 'rgba(255,60,220,.45)'; x.lineWidth = 2; x.setLineDash([3, 9]); x.lineDashOffset = -T * 40; x.beginPath(); x.moveTo(A[3], A[4]); x.quadraticCurveTo((A[3] + B[3]) / 2, min(A[4], B[4]) - 140, B[3], B[4]); x.stroke(); x.setLineDash([]);
-    x.fillStyle = g.arc === 'source' ? '#8fffd0' : '#ff7ae8'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText(g.arc === 'source' ? `ALL ${g.al} ALLIED FLEETS READY → CONFRONT THE SOURCE` : 'SECRET JUMP INTEL → the Source (suicide)', (A[3] + B[3]) / 2, min(A[4], B[4]) - 74); } }
-  // nodes
-  for (const n of GAL.nodes) { const [id, name, kind, nx, ny, st, fl] = n, op = opNodes.get(id), dead = st === 'destroyed', big = kind === 'source' ? 22 : kind === 'secret' ? 15 : 11, col = dead ? '#555' : KIND_COL[kind] || '#9cf';
+  for (const [a, b] of g.e) { const A = N.get(a), B = N.get(b); if (!A || !B || a === g.at || b === g.at) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed';
+    x.strokeStyle = !live ? 'rgba(120,120,120,.18)' : A[5] === 'free' && B[5] === 'free' ? 'rgba(110,230,255,.4)' : 'rgba(255,120,120,.22)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
+  for (const n of GAL.vn) { const [id, name, kind, nx, ny, st] = n; if (nx < -80 || nx > 1080 || ny < -80 || ny > 700) continue; const op = opNodes.get(id), dead = st === 'destroyed', big = (kind === 'source' ? 22 : kind === 'secret' ? 15 : 11) * GV.k, col = dead ? '#555' : KIND_COL[kind] || '#9cf';
     if (kind === 'sun' && !dead) x.drawImage(glow('#ffd24a', 40), nx - 40, ny - 40);
     if (kind === 'nebula' && !dead) x.drawImage(glow('#a060ff', 34), nx - 34, ny - 34);
     if (kind === 'source') { x.drawImage(glow(g.arc === 'peace' || g.arc === 'peace2' ? '#7fffd0' : '#ff2ad0', 60), nx - 60, ny - 60); }
@@ -2322,21 +2377,40 @@ function galDraw() {
     else { const gr = x.createRadialGradient(nx - big * 0.35, ny - big * 0.35, 1, nx, ny, big); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, '#101018'); x.fillStyle = gr; x.beginPath(); x.arc(nx, ny, big, 0, TAU); x.fill(); }
     x.lineWidth = 2.5; x.strokeStyle = dead ? '#444' : st === 'free' ? '#5ff0ff' : st === 'razed' ? '#888' : '#ff4a4a'; x.beginPath(); x.arc(nx, ny, big + 3, 0, TAU); x.stroke();
     x.fillStyle = dead ? '#666' : '#fff'; x.font = (kind === 'source' ? 'bold 18px' : 'bold 12px') + ' monospace'; x.textAlign = 'center'; x.fillText(KIND_ICON[kind] || '', nx, ny + (kind === 'source' ? 6 : 4));
-    if (fl & 2) for (let k = 0; k < 5; k++) { const a = T * 0.8 + k * 1.26; x.fillStyle = '#ff5ad8'; x.beginPath(); x.arc(nx + cos(a) * (big + 8), ny + sin(a) * (big + 8), 2.6, 0, TAU); x.fill(); }
-    if (fl & 1) { x.fillStyle = (T * 3 | 0) % 2 ? '#ffb030' : '#ff5020'; x.font = 'bold 15px monospace'; x.fillText('!', nx + big + 8, ny - big); }
-    if (op) { const voted = s.my === op.id, pul = 1 + 0.18 * sin(T * 4 + id); x.strokeStyle = voted ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#ffffff'; x.lineWidth = voted ? 3.5 : 2; x.setLineDash([5, 4]); x.lineDashOffset = T * 12; x.beginPath(); x.arc(nx, ny, (big + 9) * pul, 0, TAU); x.stroke(); x.setLineDash([]);
-      const v = s.votes && s.votes[op.id]; if (v) { x.fillStyle = '#ffd24a'; x.font = 'bold 11px monospace'; x.fillText('✓' + v, nx - big - 10, ny - big); } }
+    if (op) { const v = s.votes && s.votes[op.id]; if (v) { x.fillStyle = '#ffd24a'; x.font = 'bold 11px monospace'; x.fillText('✓' + v, nx - big - 10, ny - big); } }
     if (id === GAL.hover) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(nx, ny, big + 16, 0, TAU); x.stroke(); }
     x.fillStyle = dead ? '#777' : op ? '#ffe9a0' : st === 'free' ? '#bff' : '#d8c8c8'; x.font = (op || kind === 'source' || kind === 'secret' ? 'bold ' : '') + '10px monospace'; x.textAlign = nx > 880 ? 'right' : nx < 110 ? 'left' : 'center'; x.fillText((dead ? '✖ ' : '') + name, nx > 880 ? nx + big : nx < 110 ? nx - big : nx, ny + big + 15); x.textAlign = 'center'; }
-  // you are here
-  { const A = N.get(g.at); if (A) { x.save(); x.translate(A[3], A[4] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); x.fillStyle = '#7ff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', A[3], A[4] - 42); } }
-  // header + log
   x.textAlign = 'left'; x.fillStyle = '#ffe9a0'; x.font = 'bold 15px monospace'; x.fillText(`${g.g === 2 ? 'GALAXY II · ' : ''}${g.gn}`, 14, 22);
   x.font = '11px monospace'; x.fillStyle = '#c8b8a0'; x.fillText(`The Resistance vs ${g.foe} · boss: ${g.boss} (${g.sp})`, 14, 38);
   const arcT = { war: g.bf ? (g.bd ? 'The secret base is destroyed.' : `⚠ SECRET BASE FOUND: they are building a ${g.wpn}. Raid it before it is armed!`) : 'Somewhere on this map a secret base hides. Explore next to it to find it.', cannon: `☠ ${g.boss} FLED and armed the ${g.wpn}: ${g.ds} world${g.ds === 1 ? '' : 's'} destroyed. FINAL STAND NOW!`, source: `${g.boss} is defeated. Gather the ${g.al} allied fleets and confront the Source.`, peace: 'PEACE has broken out. A giant wormhole has opened…', peace2: 'Peace across two galaxies.' }[g.arc] || '';
   x.fillStyle = g.arc === 'cannon' ? '#ff6a6a' : g.bf && !g.bd ? '#ffb050' : '#9fd8ff'; x.font = 'bold 12px monospace'; x.fillText(arcT, 14, 606);
   x.textAlign = 'right'; x.font = '10px monospace'; (g.log || []).forEach((t, i) => { x.fillStyle = `rgba(220,210,190,${0.45 + i * 0.12})`; x.fillText(t, 986, 22 + i * 13); });
+  x.textAlign = 'right'; x.font = '10px monospace'; x.fillStyle = 'rgba(255,233,160,.65)'; x.fillText(GV.mode === 'near' ? 'CLOSE VIEW · Z = whole galaxy' : 'WHOLE GALAXY · Z = close view', 986, 606);
   x.textAlign = 'left'; x.font = '9px monospace'; let lx = 14; for (const [k, ic] of Object.entries(KIND_ICON)) { if (k === 'secret' && !g.bf) continue; x.fillStyle = KIND_COL[k]; const lb = ic + ' ' + (D.V15.KINDS[k] || k).replace('Resistance ', '').replace('Kingdom ', ''); x.fillText(lb, lx, 588); lx += x.measureText(lb).width + 12; }
+  x.textAlign = 'center';
+}
+function galDraw(force) {
+  const s = lastSnap, g = GAL.gx, c = GAL.cv; if (!c || !g || $('map').classList.contains('hide')) return; const now = performance.now();
+  if (!force && now - GALS.last < (GV.t ? 30 : 48)) return; const dtv = min(0.1, (now - (GALS.last || now)) / 1000); GALS.last = now;
+  const moving = galView(dtv || 0.05); GV.t = moving ? 1 : 0;
+  const [sx, sy] = galSize(), x = c.getContext('2d'), T = now / 1000;
+  const N = new Map(GAL.vn.map(n => [n[0], n])), opNodes = new Map(); if (s && s.opts) for (const o of s.opts) if (o.node != null) opNodes.set(o.node, o);
+  const key = c.width + '|' + GAL.hover + '|' + GV.cx.toFixed(1) + ',' + GV.cy.toFixed(1) + ',' + GV.s.toFixed(3) + '|' + (s ? (s.my || '') + JSON.stringify(s.votes || {}) + (s.opts || []).map(o => o.id + ':' + o.node).join() : '');
+  if (!GALS.st || GALS.g !== g || GALS.key !== key) { if (!GALS.st) GALS.st = document.createElement('canvas'); const st = GALS.st; if (st.width !== c.width || st.height !== c.height) { st.width = c.width; st.height = c.height; }
+    const sx2 = st.getContext('2d'); sx2.setTransform(sx, 0, 0, sy, 0, 0); galStatic(sx2, g, s || {}, N, opNodes); GALS.g = g; GALS.key = key; }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(GALS.st, 0, 0); x.setTransform(sx, 0, 0, sy, 0, 0);
+  // animated: lanes touching our location (marching dashes)
+  x.setLineDash([8, 6]); x.lineDashOffset = -T * 20; x.lineWidth = 2.5;
+  for (const [a, b] of g.e) { if (a !== g.at && b !== g.at) continue; const A = N.get(a), B = N.get(b); if (!A || !B) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed';
+    x.strokeStyle = live ? 'rgba(255,233,160,.75)' : 'rgba(120,120,120,.18)'; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
+  x.setLineDash([]);
+  { const A = N.get(g.at), B = N.get(g.src); if (A && B && g.arc !== 'peace' && g.arc !== 'peace2') { x.strokeStyle = g.arc === 'source' ? 'rgba(120,255,200,.8)' : 'rgba(255,60,220,.45)'; x.lineWidth = 2; x.setLineDash([3, 9]); x.lineDashOffset = -T * 40; x.beginPath(); x.moveTo(A[3], A[4]); x.quadraticCurveTo((A[3] + B[3]) / 2, min(A[4], B[4]) - 140, B[3], B[4]); x.stroke(); x.setLineDash([]);
+    x.fillStyle = g.arc === 'source' ? '#8fffd0' : '#ff7ae8'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText(g.arc === 'source' ? `ALL ${g.al} ALLIED FLEETS READY → CONFRONT THE SOURCE` : 'SECRET JUMP INTEL → the Source (suicide)', (A[3] + B[3]) / 2, min(A[4], B[4]) - 74); } }
+  for (const n of GAL.vn) { const [id, , kind, nx, ny, , fl] = n; if (nx < -60 || nx > 1060 || ny < -60 || ny > 680) continue; const op = opNodes.get(id), big = (kind === 'source' ? 22 : kind === 'secret' ? 15 : 11) * GV.k;
+    if (fl & 2) { x.fillStyle = '#ff5ad8'; for (let k = 0; k < 5; k++) { const a = T * 0.8 + k * 1.26; x.beginPath(); x.arc(nx + cos(a) * (big + 8), ny + sin(a) * (big + 8), 2.6, 0, TAU); x.fill(); } }
+    if (fl & 1) { x.fillStyle = (T * 3 | 0) % 2 ? '#ffb030' : '#ff5020'; x.font = 'bold 15px monospace'; x.textAlign = 'center'; x.fillText('!', nx + big + 8, ny - big); }
+    if (op) { const voted = s.my === op.id, pul = 1 + 0.18 * sin(T * 4 + id); x.strokeStyle = voted ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#ffffff'; x.lineWidth = voted ? 3.5 : 2; x.setLineDash([5, 4]); x.lineDashOffset = T * 12; x.beginPath(); x.arc(nx, ny, (big + 9) * pul, 0, TAU); x.stroke(); x.setLineDash([]); } }
+  { const A = N.get(g.at); if (A) { x.save(); x.translate(A[3], A[4] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); x.fillStyle = '#7ff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', A[3], A[4] - 42); } }
   if (g.pr === 'jump') {   // the giant wormhole: "Do we go?"
     const cxp = 500, cyp = 300; x.save(); x.globalAlpha = 0.92; x.drawImage(glow('#9a6aff', 240), cxp - 240, cyp - 240); x.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a0 = -T * 1.4 + i * TAU / 12; x.strokeStyle = i % 2 ? 'rgba(180,130,255,.75)' : 'rgba(120,230,255,.6)'; x.lineWidth = 5; x.beginPath(); for (let q = 0; q <= 28; q++) { const f = q / 28, r = 200 * (1 - f) + 18, a = a0 + f * 4.2; q ? x.lineTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8) : x.moveTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8); } x.stroke(); }
@@ -2344,12 +2418,12 @@ function galDraw() {
     x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 30px monospace'; x.fillText('DO WE GO?', cxp, cyp - 220); x.font = '13px monospace'; x.fillStyle = '#d8c8ff'; x.fillText('Peace has broken out. A gigantic wormhole has opened. The whole crew votes below.', cxp, cyp + 240);
   }
 }
-function v15Frame(dt) { if (!$('map').classList.contains('hide')) galDraw(); for (let i = FX15.length - 1; i >= 0; i--) { FX15[i].t -= dt; if (FX15[i].t <= 0) FX15.splice(i, 1); } }
+function v15Frame(dt) { for (let i = FX15.length - 1; i >= 0; i--) { FX15[i].t -= dt; if (FX15[i].t <= 0) FX15.splice(i, 1); } }
 const FX15 = [], V15DEMO = [];   // V15DEMO: test-only static enemy shots for the colour screenshot
 function v15World(o, T) {   // beams, tracers, lashes
   for (const f of FX15) {
     if (f.k === 'kf') { const a = f.t / 0.22; cx.globalAlpha = a; cx.strokeStyle = famCol('grn', f.v, 0.55, f.p); cx.lineWidth = 2 + f.p * 2; cx.beginPath(); cx.moveTo(f.x1, f.y1); cx.lineTo(f.x2, f.y2); cx.stroke(); cx.globalAlpha = 1; }
-    else if (f.k === 'pcch') { const a = 1 - f.t / f.d; cx.save(); cx.globalAlpha = 0.25 + 0.5 * a; cx.strokeStyle = '#ff3030'; cx.lineWidth = 2 + 8 * a; cx.setLineDash([24, 18]); cx.beginPath(); cx.moveTo(f.x, f.y); cx.lineTo(f.x + cos(f.a) * 5000, f.y + sin(f.a) * 5000); cx.stroke(); cx.setLineDash([]); cx.drawImage(glow('#ff5030', 120 * a + 20), f.x - (120 * a + 20), f.y - (120 * a + 20)); cx.restore(); }
+    else if (f.k === 'pcch') { const a = 1 - f.t / f.d; cx.save(); cx.globalAlpha = 0.25 + 0.5 * a; cx.strokeStyle = '#ff3030'; cx.lineWidth = 2 + 8 * a; cx.setLineDash([24, 18]); cx.beginPath(); cx.moveTo(f.x, f.y); cx.lineTo(f.x + cos(f.a) * 5000, f.y + sin(f.a) * 5000); cx.stroke(); cx.setLineDash([]); { const gr_ = 120 * a + 20; cx.drawImage(glow('#ff5030', gr_), f.x - gr_, f.y - gr_, gr_ * 2, gr_ * 2); } cx.restore(); }
     else if (f.k === 'pcb') { const a = f.t / 0.7; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round'; for (const [w, c] of [[180, 'rgba(255,60,30,.35)'], [90, 'rgba(255,140,60,.7)'], [30, '#fff6d0']]) { cx.globalAlpha = a; cx.strokeStyle = c; cx.lineWidth = w * (0.6 + 0.4 * a); cx.beginPath(); cx.moveTo(f.x1, f.y1); cx.lineTo(f.x2, f.y2); cx.stroke(); } cx.restore(); }
     else if (f.k === 'glash') { const a = f.t / 0.6; cx.globalAlpha = a; cx.strokeStyle = '#d070ff'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(f.x1, f.y1); const mx = (f.x1 + f.x2) / 2 + sin(f.t * 40) * 40, my = (f.y1 + f.y2) / 2 + cos(f.t * 40) * 40; cx.quadraticCurveTo(mx, my, f.x2, f.y2); cx.stroke(); cx.globalAlpha = 1; }
   }
@@ -2402,6 +2476,6 @@ ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline inse
 ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
 ASPR.aw = () => playerSprite(2);
 
-window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
+window.TSS = { get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

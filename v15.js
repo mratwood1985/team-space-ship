@@ -253,16 +253,19 @@ module.exports = function install(Room, H) {
       if (M.type === 'finale2' && !boss) return this.endMission(true);
     }
   };
+  W('addClient', function (o, c, pref) { const r = o.call(this, c, pref); if (r) { this._gxJ = ''; this._gxN = ((this._gxN || 0) | 3) + 1; } return r; });   // v16: a joiner gets the map on the next snapshot
   W('snapshot', function (o) {
     const out = o.call(this);
     if (out.eb) for (let i = 0; i < out.eb.length; i++) { const b = this.eb[i]; if (b) out.eb[i][8] = r1(b.pw || 0); }
     const G = this.gal;
     this._gxN = (this._gxN || 0) + 1;
-    if (G && this._gxN % (this.phase === 'mission' ? 45 : 4) === 1) {   // the map is sent ~4x/s off-mission (every 3 s in a mission)
+    if (G && this._gxN % (this.phase === 'mission' ? 45 : 4) === 1) {   // checked ~4x/s off-mission (every 3 s in a mission); v16: only SENT when it changed (or every ~4 s as a refresh for late joiners)
       const adj = new Set(this.galAdj(G.at).map(n => n.id)), hid = n => n.kind === 'secret' && !G.bf;
       out.gx = { g: G.g, gn: V.GAL[G.g].name, foe: V.GAL[G.g].foe, boss: V.GAL[G.g].boss, sp: V.GAL[G.g].species, wpn: V.GAL[G.g].weapon, at: G.at, src: G.src, arc: G.arc, pr: G.prompt, bf: G.bf, bd: G.bd, ds: G.destroyed, al: this.galAllies(), log: G.log.slice(-5),
         n: G.nodes.filter(n => !hid(n)).map(n => [n.id, n.name, n.kind, n.x, n.y, n.st, (n.thr ? 1 : 0) | (n.inf >= 0 ? 2 : 0) | (n.exp ? 4 : 0) | (adj.has(n.id) ? 8 : 0), n.inf, clamp(n.diff + n.heat, 0, 3)]),
         e: [].concat(...G.nodes.filter(n => !hid(n)).map(n => n.adj.filter(j => j > n.id && !hid(G.nodes[j])).map(j => [n.id, j]))) };
+      const js = JSON.stringify(out.gx);
+      if (js === this._gxJ && this._gxN - (this._gxT || 0) < 60) delete out.gx; else { this._gxJ = js; this._gxT = this._gxN; }
     }
     return out;
   });

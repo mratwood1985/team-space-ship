@@ -12,7 +12,7 @@ const tap = r => { const L = []; const e0 = r.ev.bind(r); r.ev = (...a) => { L.p
 const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1, invAt: -1 }, over || {})); r.enemies = []; r.endMission(true); };
 const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = (n >> 8 & 255) / 255, B = (n & 255) / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn; let hh = 0; if (d) hh = mx === R ? ((G - B) / d + 6) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; return [hh * 60, (mx + mn) / 2, d]; };
 (async () => {
-  check(D.VERSION === 15 && D.ETYPES.length === 39 && D.ETYPES[V.EMPRESS].id === 'empress' && D.ETYPES[V.CRUSHER].id === 'suncrusher' && D.ETYPES[V.PCANNON].id === 'pcannon', 'defs: VERSION 15, Empress / Sun Crusher / Worldbreaker cannon enemy types');
+  check(D.VERSION >= 15 && D.ETYPES.length === 39 && D.ETYPES[V.EMPRESS].id === 'empress' && D.ETYPES[V.CRUSHER].id === 'suncrusher' && D.ETYPES[V.PCANNON].id === 'pcannon', 'defs: VERSION 15, Empress / Sun Crusher / Worldbreaker cannon enemy types');
   check(['cannonbase', 'cannon', 'finale2', 'jump', 'stay'].every(t => D.MTYPES[t] && D.MTYPES[t].adv), 'new mission types are story-only (never random side missions)');
   // ---- 1. shot colours ----
   check(/gi === GUNL \? 3 : 1/.test(sjs) && /gi === GUNL \? 8 : 5/.test(sjs), '1: LEFT (port, GUNL) cannon fires kind 3 / sniper 8; RIGHT (starboard, GUNR) fires kind 1 / sniper 5');
@@ -83,14 +83,14 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
   // ---- client hooks ----
   check(/function galDraw/.test(gjs) && /DO WE GO\?/.test(gjs) && /out of range/i.test(gjs) && /ESPR\.empress/.test(gjs) && /ESPR\.suncrusher/.test(gjs) && /ESPR\.pcannon/.test(gjs) && /ASPR\.aw/.test(gjs), 'client: galaxy map, "Do we go?" wormhole, new boss/superweapon sprites, allied warships');
   // ---- live ----
-  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v === 15, '/health reports v 15'); } catch (e) { check(false, '/health ' + e.message); }
+  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v >= 15, '/health reports v 15'); } catch (e) { check(false, '/health ' + e.message); }
   try {
     const puppeteer = require('puppeteer-core'); const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
     const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.setViewport({ width: 1280, height: 860 });
     await p.goto(BASE + '/?room=V15T' + Math.floor(Math.random() * 9000)); await p.waitForSelector('#prefroles [data-r="0"]'); await p.click('#prefroles [data-r="0"]'); await p.click('#go'); await sleep(1500);
     await p.evaluate(() => TSS.send({ t: 'start' })); await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'intro', { timeout: 20000 }); await p.evaluate(() => TSS.send({ t: 'ready', v: 1 }));
     await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'map' && TSS.v15.GAL.gx, { timeout: 20000 }); await sleep(800);
-    const st = await p.evaluate(() => { const g = TSS.v15.GAL.gx, c = document.getElementById('galaxy'); return { n: g.n.length, has: !!c && c.width === 1000, at: g.at, adj: g.n.filter(n => n[6] & 8).map(n => n[0]) }; });
+    const st = await p.evaluate(() => { const g = TSS.v15.GAL.gx, c = document.getElementById('galaxy'); return { n: g.n.length, has: !!c && c.width >= c.clientWidth && Math.abs(c.width / c.height - 1000 / 620) < 0.01, at: g.at, adj: g.n.filter(n => n[6] & 8).map(n => n[0]) }; });
     check(st.has && st.n >= 18 && st.adj.length >= 1, `live: galaxy map canvas shows ${st.n} locations, ${st.adj.length} adjacent`);
     const C = await p.evaluate(() => { const f = TSS.v15.famCol; return { yel: [0, 3, 7, 11].map(v => f('yel', v, 0.5)), red: [0, 3, 7, 11].map(v => f('red', v, 0.5)), org: [0, 3, 7, 11].map(v => f('org', v, 0.5)), ion: [0, 5, 11].map(v => f('ion', v, 0.5)), grn: [0, 0.25, 0.5, 0.75, 1].map(t => f('grn', 0, 0.5, t)) }; });
     const inH = (a, lo, hi) => a.every(c => { const h = hue(c)[0]; return lo < hi ? h >= lo && h <= hi : h >= lo || h <= hi; });
@@ -98,10 +98,11 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
     check(inH(C.ion, 185, 210) && C.ion.every(c => hue(c)[1] > 0.62), `live: ion shots are light blue (${C.ion.join(' ')})`);
     const gl = C.grn.map(c => hue(c)); check(inH(C.grn, 70, 130) && gl.every((h, i) => !i || h[1] > gl[i - 1][1]) && gl[3][2] > gl[0][2] * 2, `live: enemy greens get brighter & more intense with power (${C.grn.join(' ')})`);
     const far = await p.evaluate(() => { const g = TSS.v15.GAL.gx, s = TSS.snap; const n = g.n.find(n => !(n[6] & 8) && n[0] !== g.at && !s.opts.some(o => o.node === n[0])); return n && n[0]; });
-    const clickNode = id => p.evaluate(id => { const c = document.getElementById('galaxy'), n = TSS.v15.GAL.gx.n.find(q => q[0] === id), r = c.getBoundingClientRect(); const ev = t => c.dispatchEvent(new MouseEvent(t, { clientX: r.left + n[3] * r.width / 1000, clientY: r.top + n[4] * r.height / 620, bubbles: true })); ev('mousemove'); ev('click'); }, id);
-    const my0 = await p.evaluate(() => TSS.snap.my); if (far != null) { await clickNode(far); await sleep(400); check(await p.evaluate(() => Object.keys(TSS.snap.votes || {}).length === 0 && typeof TSS.snap.my !== 'string'), 'live: clicking a far-away location does not vote (adjacent only)'); }
+    const clickNode = id => p.evaluate(id => { const c = document.getElementById('galaxy'), n = TSS.v15.GAL.gx.n.find(q => q[0] === id), r = c.getBoundingClientRect(), q = TSS.v15.galPt ? TSS.v15.galPt(id) : { x: r.left + n[3] * r.width / 1000, y: r.top + n[4] * r.height / 620 }; const ev = t => c.dispatchEvent(new MouseEvent(t, { clientX: q.x, clientY: q.y, bubbles: true })); ev('mousemove'); ev('click'); }, id);
+    const zoom = async m => { if (await p.evaluate(() => !!TSS.v15.galZoom)) { await p.evaluate(m => TSS.v15.galZoom(m), m); await sleep(1500); } };
+    const my0 = await p.evaluate(() => TSS.snap.my); if (far != null) { await zoom('all'); await clickNode(far); await sleep(400); check(await p.evaluate(() => Object.keys(TSS.snap.votes || {}).length === 0 && typeof TSS.snap.my !== 'string'), 'live: clicking a far-away location does not vote (adjacent only)'); }
     const tgt = await p.evaluate(() => { const o = TSS.snap.opts.find(o => o.type !== 'fleet' && o.node != null); return o && [o.node, o.id]; });
-    await clickNode(tgt[0]); await sleep(500); check(await p.evaluate(id => TSS.snap.my === id || TSS.snap.ph !== 'map', tgt[1]), 'live: clicking an adjacent location votes for its mission');
+    await zoom('near'); await clickNode(tgt[0]); await sleep(500); check(await p.evaluate(id => TSS.snap.my === id || TSS.snap.ph !== 'map', tgt[1]), 'live: clicking an adjacent location votes for its mission');
     check(errs.length === 0, 'live: no page errors' + (errs.length ? ': ' + errs.join(' | ') : '')); await b.close();
   } catch (e) { check(false, 'live client: ' + e.message); }
   console.log(ok ? 'ALL V15 TESTS PASSED' : 'SOME V15 TESTS FAILED'); process.exit(ok ? 0 : 1);
