@@ -95,6 +95,21 @@ SECT.wells = async () => {
   check(ST.CALLOUTS.worm && VIDX.co_worm && /4x pay|four times/.test(ST.CALLOUTS.worm[1] + gjs) && /WORMHOLE PULL/.test(gjs), '5: voiced warning + on-ship pull meter explain the danger and the outcome');
   check(/never comes back out/.test(ST.ZONE_LINES.well) && /bugs and potatoes/.test(ST.ZONE_LINES.well), '5: the pilot\'s well briefing explains the new rules');
 };
+// ---- 6. barrel roll + Bulwark Shield ----
+SECT.pilot = async () => {
+  const V18 = D.V18; const r = mk(); r.startMission(Object.assign({}, r.options[0], { wormAt: -1, invAt: -1 })); r.enemies = []; const s = r.ship; s.inv = 0;
+  r.seats[0].cd.roll = 0; r.useAbility(0, 0); check(Math.abs(s.inv - V18.ROLL_INV) < 0.05 && V18.ROLL_INV > 0.7, `6: barrel roll i-frames ${s.inv.toFixed(2)}s (was 0.70)`);
+  const sn = r.snapshot(); check(sn.sh.rl && Math.abs(sn.sh.rl[0]) === 1 && sn.sh.rl[1] >= 1, `6: the snapshot carries the roll (side ${sn.sh.rl && sn.sh.rl[0]}, #${sn.sh.rl && sn.sh.rl[1]}) for the 360-degree spiral`);
+  check(/function v18RollPhase/.test(gjs) && /\* TAU;/.test(gjs) && /v18RollShade/.test(gjs) && /cx\.scale\(1 \+ 0\.08 \* rs \* rs/.test(gjs), '6: client turns the ship through a full 360 degrees (cosine width, dark belly, glint, wingtip spiral)');
+  const big = D.TREES.pilot.big.find(b => b[0] === 'b_bulwark'); check(big && D.ABIL.bulwark && /ALL damage/.test(D.ABIL.bulwark.d), `6: Bulwark Shield is a pilot unlock (${big && big[3]}¢): "${D.ABIL.bulwark.d.slice(0, 70)}..."`);
+  check(!r.abilityList(0).some(A => A[0] === 'bulwark'), '6: not available until it is bought');
+  r.T(0).b.b_bulwark = 1; const k = r.abilityList(0).findIndex(A => A[0] === 'bulwark'); check(k > 0, `6: bought -> ability slot ${D.ABIL_KEYS[k]}`);
+  r.step(); s.inv = 0; s.hull = s.hm; s.shp = 0; r.useAbility(0, k); check(s.bulw === V18.BULW.t && r.seats[0].cd.bulwark >= 25, `6: active for ${s.bulw}s, cooldown ${r.seats[0].cd.bulwark}s`);
+  const h0 = s.hull; r.hitShip(s.x + Math.cos(s.a) * 80, s.y + Math.sin(s.a) * 80, 5, 2, null); check(s.hull === h0, '6: a hit from the front does no damage at all');
+  r.hitShip(s.x - Math.cos(s.a) * 80, s.y - Math.sin(s.a) * 80, 2, 0, null); check(s.hull < h0, '6: hits from behind still land (front arc only)');
+  const b = { id: r.id(), x: s.x + Math.cos(s.a) * 95, y: s.y + Math.sin(s.a) * 95, vx: 0, vy: 0, t: 0, life: 2, r: 4, dm: 1 }; r.eb.push(b); r.step(); check(b.dead, '6: enemy shots entering the front arc are destroyed');
+  steps(r, 5.2); check(!(s.bulw > 0), '6: it drops after ~5 s');
+};
 module.exports = SECT;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();

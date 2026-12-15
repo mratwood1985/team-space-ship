@@ -1161,11 +1161,11 @@ function drawWorld(o, T) {
     if (a[1] === 'pax') { cx.drawImage(glow('#ffe9a0', 60), a[2] - 60, a[3] - 60); cx.strokeStyle = 'rgba(255,230,140,.7)'; cx.lineWidth = 2; cx.setLineDash([8, 8]); cx.beginPath(); cx.arc(a[2], a[3], 150, 0, TAU); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#ffe9a0'; cx.font = 'bold 14px monospace'; cx.textAlign = 'center'; cx.fillText('PASSENGERS: fly close to pick them up', a[2], a[3] - 100); }
     if (a[1] === 'pod') { if ((T * 2 | 0) % 2) cx.drawImage(glow('#66ff66', 18), a[2] - 18, a[3] - 18); cx.strokeStyle = 'rgba(100,255,100,.6)'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.arc(a[2], a[3], 110, 0, TAU); cx.stroke(); cx.setLineDash([]); if (a[6] > 0) { cx.strokeStyle = '#7f7'; cx.lineWidth = 5; cx.beginPath(); cx.arc(a[2], a[3], 26, -PI / 2, -PI / 2 + TAU * a[6]); cx.stroke(); } hpBar(a[2], a[3] - 26, 34, a[5], '#7f7'); }
   }
-  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view); v15World(o, T); v18World(T); v18Pull(o, T);
+  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view); v15World(o, T); v18World(T); v18Pull(o, T); v18RollTrail(o);
   // enemies
   for (const e of o.e) drawEnemy(e, T, view);
   // ship
-  if (!sh.dead && s.ph !== 'result' || (s.ph === 'result' && !sh.dead)) drawShip(o, T); v7Ship(o, T); v8Ship(o, T); v13Ship(o, T);
+  if (!sh.dead && s.ph !== 'result' || (s.ph === 'result' && !sh.dead)) drawShip(o, T); v7Ship(o, T); v8Ship(o, T); v13Ship(o, T); v18Bulwark(o, T);
   // drones
   for (const d of o.dr) if (d) drawDrone(d, T);
   if (o.sh.dg) { const [gx, gy, gf] = o.sh.dg, rr = 26 + sin(T * 6) * 4; cx.strokeStyle = `rgba(120,240,255,${0.35 + 0.4 * gf})`; cx.lineWidth = 2.5; cx.setLineDash([7, 6]); cx.beginPath(); cx.arc(gx, gy, rr + 18, T * 1.5, T * 1.5 + TAU); cx.stroke(); cx.setLineDash([]); cx.beginPath(); cx.arc(gx, gy, rr, 0, TAU); cx.stroke(); cx.beginPath(); cx.moveTo(gx - 12, gy); cx.lineTo(gx + 12, gy); cx.moveTo(gx, gy - 12); cx.lineTo(gx, gy + 12); cx.stroke(); cx.fillStyle = '#8ef'; cx.font = 'bold 12px monospace'; cx.textAlign = 'center'; cx.fillText('DRONES HOLD', gx, gy - rr - 26); cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillRect(gx - 22, gy + rr + 24, 44, 4); cx.fillStyle = '#8ef'; cx.fillRect(gx - 22, gy + rr + 24, 44 * gf, 4); }
@@ -1305,8 +1305,10 @@ function drawShip(o, T) {
   const EXV = vxEnt('engine_exhaust', 'me' + (s.mi && s.mi.n || '') + (s.mi && s.mi.lv || 0)); VX.stack.push(VX.cur); VX.cur = EXV;   // v14: the player's exhaust gets a fresh variant every mission
   for (const [lx, ly] of ENGN[mk]) { const [ex, ey] = L2W(lx - 2, ly), r = (10 + mk * 3) + eg * (14 + mk * 4) * (0.8 + EXV.life * 0.3) + random() * 3; cx.drawImage(glow(vcol(sh.burn ? '#ffd890' : mk === 3 ? '#9fffd8' : mk === 2 ? '#7fe8ff' : mk === 1 ? '#ffc070' : '#8fd8ff', EXV.pal), 32), ex - r, ey - r, r * 2, r * 2); if (eg > 0.4 && random() < 0.5) { const sp_ = (random() - .5) * (EXV.pat === 2 ? 10 : EXV.pat === 7 ? 90 : 40); P({ k: 0, x: ex, y: ey, vx: -ca * 200 - sa_ * sp_, vy: -sa_ * 200 + ca * sp_, life: 0.25, max: 0.25, s: 2, c: '#9df' }); } }
   vxEnd();
-  const roll = sh.roll || 0; cx.save(); cx.translate(x, y); cx.rotate(a); cx.scale(1, 1 - abs(roll) * 0.5); cx.translate(-x, -y);
-  blit(playerSprite(mk), x, y, 0, 1, sh.inv ? 0.55 : 1);
+  const roll = sh.roll || 0, rph = v18RollPhase(sh), rc = rph == null ? 1 - abs(roll) * 0.5 : cos(rph), rs = rph == null ? 0 : sin(rph);
+  cx.save(); cx.translate(x, y); cx.rotate(a); if (rph != null) { cx.translate(0, rs * G.hr * 0.22 * (sh.rl ? sh.rl[0] : 1)); cx.scale(1 + 0.08 * rs * rs, abs(rc) < 0.06 ? (rc < 0 ? -0.06 : 0.06) : rc); } else cx.scale(1, rc); cx.translate(-x, -y);
+  blit(playerSprite(mk), x, y, 0, 1, sh.inv ? (rph != null ? 0.85 : 0.55) : 1);
+  if (rph != null) v18RollShade(mk, x, y, rc, rs, G);
   // installed port hardware (drawn live)
   for (let r = 0; r < 6; r++) for (let sl = 0; sl < mk; sl++) { const p = s.crew[r][7] && s.crew[r][7][sl]; if (!p) continue; const k = D.secIdx(r, sl), pos = G.po[r][sl]; if (!pos) continue; const dead = sh.dn[k], pang = (sh.pa.find(q => q[0] === k) || [0, 0])[1];
     if (dead) { cx.fillStyle = '#1b1210'; cx.beginPath(); cx.arc(x + pos[0], y + pos[1], 7, 0, TAU); cx.fill(); continue; }
@@ -2033,7 +2035,7 @@ function v18World(T) {   // tumbling blocks that broke off a cube ship
     blit(cubeSprite(d.s), d.x, d.y, d.a, 1, min(1, d.t / 0.8)); }
 }
 function v18Pull(o, T) {   // wormhole pull vs engines: a readable warning + a visible tug line on the ship
-  const sh = o.s.sh, wp = sh && sh.wp, wh = o.s.x13 && o.s.x13.wh; if (!wp || !wh) return; const [pv, eng] = wp, x = sh.x, y = sh.y, a = atan2(wh[1] - y, wh[0] - x), bad = pv > eng, r = pv / max(1, eng);
+  const sh = o.s.sh, wp = sh && sh.wp, wh = o.s.x13 && o.s.x13.wh; if (!wp || !wh) return; const [pv, eng] = wp, x = o.x, y = o.y, a = atan2(wh[1] - y, wh[0] - x), bad = pv > eng, r = pv / max(1, eng);
   cx.save(); cx.globalCompositeOperation = 'lighter'; cx.setLineDash([10, 9]); cx.lineDashOffset = -T * 120; cx.strokeStyle = bad ? 'rgba(255,70,90,.85)' : 'rgba(190,140,255,.7)'; cx.lineWidth = 2 + min(8, r * 5);
   cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + cos(a) * min(260, 60 + r * 160), y + sin(a) * min(260, 60 + r * 160)); cx.stroke(); cx.setLineDash([]);
   for (let i = 0; i < 6; i++) { const q = ((T * 1.4 + i / 6) % 1), d = 40 + q * 220, aa = a + (1 - q) * 0.7 * (i % 2 ? 1 : -1); cx.drawImage(glow(bad ? '#ff5070' : '#b08cff', 8), x + cos(aa) * d - 8, y + sin(aa) * d - 8); }
@@ -2041,7 +2043,29 @@ function v18Pull(o, T) {   // wormhole pull vs engines: a readable warning + a v
   const t1 = `⚠ WORMHOLE PULL ${pv} vs ENGINES ${eng}`, t2 = bad ? 'TOO STRONG: afterburner, reroute ENGINES, Throttle Kick, or ride it in (harder rift, 4x pay)' : 'you can climb out: full throttle away from the core';
   v18Label(x, y - 104, t1, bad ? '#ff6a80' : '#d6b8ff', 16); v18Label(x, y - 84, t2, bad ? '#ffb0bc' : '#c8c0ff', 13);
 }
+// barrel roll: the client animates a full 360-degree roll locally (smooth at any frame rate) whenever the server starts one
+const ROLL = { n: -1, t0: 0, side: 1 }, SPR_DARK = new Map();
+function v18RollPhase(sh) {
+  const rl = sh.rl, now = performance.now(); if (rl && rl[1] !== ROLL.n) { ROLL.n = rl[1]; ROLL.t0 = now - rl[2] * 1000; ROLL.side = rl[0]; }
+  const f = (now - ROLL.t0) / 1000 / D.V18.ROLL_T; if (ROLL.n < 0 || f >= 1 || f < 0) return null; const e = f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f); return ROLL.side * e * TAU;
+}
+function v18RollShade(mk, x, y, rc, rs, G) {   // the belly is darker, a bright glint sweeps across as the hull turns edge-on, wingtip vapour traces the spiral
+  const sp = playerSprite(mk); let dk = SPR_DARK.get(sp); if (!dk) { dk = document.createElement('canvas'); dk.width = sp.width; dk.height = sp.height; dk.hw = sp.hw; dk.hh = sp.hh; const q = dk.getContext('2d'); q.drawImage(sp, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#05070f'; q.fillRect(0, 0, dk.width, dk.height); SPR_DARK.set(sp, dk); }
+  const shade = (1 - rc) * 0.38; if (shade > 0.02) blit(dk, x, y, 0, 1, min(0.75, shade));
+  const gl = max(0, 1 - abs(rc) * 3); if (gl > 0.05) { cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = gl * 0.8; cx.drawImage(glow('#cfefff', G.hr), x - G.hr, y - G.hr, G.hr * 2, G.hr * 2); cx.restore(); }
+}
+function v18RollTrail(o) { const sh = o.s.sh; if (!sh) return; const ph = v18RollPhase(sh); if (ph == null) return; const G = GEO[o.s.mk] || GEO[0], a = o.a, w = G.hr * 0.95, c = cos(ph);
+  for (const sd of [-1, 1]) { const px = o.x - sin(a) * w * c * sd, py = o.y + cos(a) * w * c * sd; sparks(px, py, 1, sd * sin(ph) > 0 ? '#e8f8ff' : '#7fb8ff', 30, 0.45, 2.2); } }
+// Bulwark Shield: a bright hard-light arc in front of the cockpit
+function v18Bulwark(o, T) { const sh = o.s.sh; if (!sh || !sh.bw) return; const G = GEO[o.s.mk] || GEO[0], R = G.hr + D.V18.BULW.r, A = D.V18.BULW.arc, x = o.x, y = o.y, a = o.a, f = min(1, sh.bw / 0.6);
+  cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(x, y, R * 0.55, x, y, R + 14); g.addColorStop(0, 'rgba(255,230,140,0)'); g.addColorStop(0.75, `rgba(255,215,110,${0.18 * f})`); g.addColorStop(1, `rgba(255,250,210,${0.55 * f})`);
+  cx.fillStyle = g; cx.beginPath(); cx.moveTo(x, y); cx.arc(x, y, R + 14, a - A, a + A); cx.closePath(); cx.fill();
+  cx.strokeStyle = `rgba(255,240,170,${0.9 * f})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(x, y, R, a - A, a + A); cx.stroke();
+  cx.lineWidth = 1.5; for (let k = 0; k < 7; k++) { const aa = a - A + (k + 0.5) / 7 * 2 * A, pr = 0.5 + 0.5 * sin(T * 8 + k); cx.strokeStyle = `rgba(255,255,230,${0.35 * pr * f})`; cx.beginPath(); cx.arc(x, y, R - 6, aa - 0.06, aa + 0.06); cx.stroke(); }
+  cx.restore(); v18Label(x + cos(a) * (R + 30), y + sin(a) * (R + 30), `BULWARK ${sh.bw.toFixed(1)}s`, '#ffe9a0'); }
 function v18CubeEvent(k, e) {
+  if (k === 'bulw') { if (e[1]) { toast('🛡 BULWARK SHIELD UP · nothing gets through the front for 5s', '#ffe08a'); if (gate('bulw', 300)) { tone(520, 0.25, 'triangle', 0.07, 1040); tone(780, 0.3, 'sine', 0.05, 1560, null, 0.08); } } return 1; }
+  if (k === 'bwb') { ring(e[1], e[2], 4, 26, 0.22, '#ffe9a0', 2); sparks(e[1], e[2], 6, '#fff2c0', 200, 0.3, 1.8); if (gate('bwb', 70)) tone(1800, 0.05, 'triangle', 0.04, 2600, e[1]); return 1; }
   if (k === 'wpull') { callout('worm'); return 1; }
   if (k === 'cdf') { const x = e[1], y = e[2]; ring(x, y, 8, 46, 0.3, '#5ffff0', 2); sparks(x, y, 10, '#8ffff4', 260, 0.35, 1.8); const a = random() * TAU; P({ k: 2, x, y, life: 0.2, max: 0.2, r: 34, c: '#40e8d8' });
     CUBE_DEB.length < 40 && CUBE_DEB.push({ x, y, vx: cos(a) * 420, vy: sin(a) * 420, a, sp: 18, t: 0.45, s: 5 }); if (gate('cdf', 90)) tone(2900, 0.06, 'triangle', 0.05, 1800, x); callout('cube'); return 1; }

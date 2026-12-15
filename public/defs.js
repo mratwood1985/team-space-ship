@@ -80,7 +80,8 @@ function fxText(fx) {
 
 // ---------- abilities. slot Q = innate, E = from pyramid row 2, R = from pyramid row 4 ----------
 const ABIL = {
-  roll: { n: 'Barrel Roll', cd: 10, d: '0.7s invulnerable sidestep roll' },
+  roll: { n: 'Barrel Roll', cd: 10, d: 'Full 360° spiral roll sidestep, 0.95s invulnerable' },
+  bulwark: { n: 'Bulwark Shield', cd: 30, d: 'A hard-light shield in front of the cockpit blocks ALL damage from the front (120° arc) for 5s. Made for dive bombing' },
   rapid: { n: 'Rapid Fire', cd: 14, d: 'Turret fires 2x faster for 2.5s' },
   fortify: { n: 'Fortify', cd: 18, d: 'Shield takes half damage for 4s' },
   weld: { n: 'Spot Weld', cd: 14, d: 'Instantly restore 1 HP to your current repair target' },
@@ -137,7 +138,7 @@ const TREES = {
     [N('p_flare', 'Flare Burst', {}, 'flare'), N('p_strafe', 'Strafing Run', {}, 'strafe'), N('p_rally', 'Rally Point', {}, 'rally')],
     [N('p_acefleet', 'Ace of the Fleet', { graze: 0.2, turn: 0.3, nRate: 0.3, nDmg: 0.2 }), N('p_flag', 'Flagship Command', { crewRof: 0.15, buff: 3, hull: 4 }), N('p_wing', 'Wing Commander', { nPierce: 1, graze: 0.1, crewRof: 0.1, hull: 3 })]],
     inf: [['i_turn', 'Trim Tuning', 'turn', 0.10], ['i_nose', 'Nose Coils', 'nDmg', 0.10], ['i_nrate', 'Nose Cycler', 'nRate', 0.10], ['i_strafe', 'Strafe Thrusters', 'strafe', 0.10]],
-    big: [['b_armor', 'Reinforced Cockpit', 'Cockpit section +1 HP', 450, 0, {}], ['b_tc', 'Targeting Computer', 'Nose laser auto-aims at enemies within 15°', 700, 1, {}]],
+    big: [['b_armor', 'Reinforced Cockpit', 'Cockpit section +1 HP', 450, 0, {}], ['b_tc', 'Targeting Computer', 'Nose laser auto-aims at enemies within 15°', 700, 1, {}], ['b_bulwark', 'Bulwark Shield', 'Unlocks a new ability: a 5s hard-light shield in front of the cockpit that blocks ALL damage from the front (30s cooldown)', 900, 1, {}]],
     ports: [['twin', 'Wing Cannon', 'A bright yellow laser cannon that fires with your nose gun'], ['rockets', 'Rocket Pod', 'A heavy yellow-glow rocket with every 4th nose shot'], ['scatter', 'Scatter Cannon', '5-bolt yellow spread every 1.2s while firing'],
       ['hmsl', 'Homing Missiles', 'Long-range fast yellow missiles fired 45° off the nose, alternating sides; they arc around and hit from behind'], ['pulse', 'Pulse Array', 'A rapid stream of light yellow pulses beside the nose gun'], ['lance', 'Lance Cannon', 'A slow, heavy yellow lance bolt that pierces everything in its path']] },
   gun: { name: 'Gunnery', rows: [
@@ -485,6 +486,7 @@ const V18 = {
   BLURB: 'A silent race of living geometry. Their teal-and-black cube ships shrug off rockets, missiles and bombs: only lasers and ion cannons hurt them. Big ones are stacks of blocks that break apart as you cut into them.',
   BLOCKS: { 39: 1, 40: 5, 41: 13 },   // blocks per ship (the client draws them; the server sheds them as hp drops)
   FROM_L: 3, SECTOR_P: 0.75, ION_DMG: 7,
+  ROLL_T: 0.9, ROLL_INV: 0.95, BULW: { t: 5, arc: 1.05, r: 70 },   // barrel roll: 0.9 s spiral, 0.95 s i-frames (was 0.7); Bulwark: 5 s, +-60 deg front arc
   WORM_PULL: [40, 760, 1.6], WORM_ORD: 0.6, WORM_CORE: 70,   // wormhole pull on the ship: 40 + 760 * (1 - d/R)^1.6 px/s vs the engines' top speed; ordnance inside 60% of its radius is captured
 };
 ETYPES.push(

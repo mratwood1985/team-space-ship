@@ -7,7 +7,8 @@ module.exports = function install(Room, H) {
   const { sin, cos, atan2, hypot, min, max, abs, PI, random, floor, round } = Math;
   const P = Room.prototype, DT = 1 / 30;
   const W = (name, fn) => { const o = P[name]; P[name] = function (...a) { return fn.call(this, o, ...a); }; };
-  const REPAIR = D.ROLES.indexOf('repair');
+  const REPAIR = D.ROLES.indexOf('repair'), PILOT = D.ROLES.indexOf('pilot'), BW = D.V18.BULW;
+  const wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
   // ---- pearl shields: ion bolts now crack them too (bombs, missiles and ion cannons; lasers bounce) ----
   W('ionEnemy', function (o, e, b) { if (!e.refl) return o.call(this, e, b); try { this._ionR = 1; return o.call(this, e, b); } finally { this._ionR = 0; } });
   W('damageEnemy', function (o, e, port, dmg, x) {
@@ -52,7 +53,8 @@ module.exports = function install(Room, H) {
   W('startMission', function (o, m) { o.call(this, m); const M = this.mission, G = this.gal; if (M && G && M.node != null && G.nodes[M.node] && G.secs[G.nodes[M.node].sec] && G.secs[G.nodes[M.node].sec].tess) M.tess = 1; });
   W('snapshot', function (o) { const out = o.call(this); const G = this.gal; if (out && out.gx && out.gx.sec && G && G.secs) for (const row of out.gx.sec) { const sc = G.secs[row[0]]; if (sc && sc.tess && row[5]) row[6] = 1; }
     if (out && this.mission && this.mission.tess) out.tess = 1;
-    if (out && out.sh && this.worm && this.ship.wp) out.sh.wp = this.ship.wp; return out; });
+    if (out && out.sh && this.worm && this.ship.wp) out.sh.wp = this.ship.wp;
+    if (out && out.sh) { const s = this.ship; if (s.rollT > 0) out.sh.rl = [s.rollS, s.rollN, Math.round((V18.ROLL_T - s.rollT) * 100) / 100]; if (s.bulw > 0) out.sh.bw = Math.round(s.bulw * 10) / 10; } return out; });
   W('v13Dev', function (o, m, c) {
     if (m.op === 'dmg') { const e = this.enemies.find(q => q.id === m.id && !q.dead); if (e) { if (m.x) this.damageEnemy(e, -1, +m.v || 10, 1); else this.damageEnemy(e, -1, +m.v || 10); } return true; }
     if (m.op === 'welldemo') { const s = this.ship, wx = s.x + 520, wy = s.y; this.wells.push({ x: round(wx), y: round(wy), R: WELL.R });
@@ -60,6 +62,7 @@ module.exports = function install(Room, H) {
       for (let k = 0; k < 3; k++) { const c = this.addEnemy(D.V13.CRE, wx - 150 + k * 120, wy + 260, 5, 'cre', true); c.race = 0; }
       for (let k = 0; k < 10; k++) { const a = -0.5 + k * 0.1; this.pp.push({ id: this.id(), x: s.x + 40, y: s.y, vx: cos(a) * 520, vy: sin(a) * 520, spd: 520, home: 0, tgt: null, dmg: 3, life: 4, k: 'dart', splash: 0 }); }
       return true; }
+    if (m.op === 'big') { const P = this.T(m.r | 0); if (P) { P.b = P.b || {}; P.b[m.id] = 1; } return true; }
     if (m.op === 'cubes') { const s = this.ship; this.v18SpawnCubes(m.L || 8, 'dom', s.x + 500, s.y, m.k || 1.6); return true; }
     return o.call(this, m, c); });
   // ---- gravity wells (and wormholes): anything explosive that enters the field is captured and spirals into the core; never escapes ----
@@ -90,5 +93,25 @@ module.exports = function install(Room, H) {
     s.x += dx / d * pv * DT; s.y += dy / d * pv * DT; s.wp = [round(pv), round(eng), round(d)];
     if (!this._wWarn && pv > eng * 0.6) { this._wWarn = 1; this.ev('wpull', round(pv), round(eng)); } return false;
   };
-  P.v18Tick = function () { this.v18Bites(); this.v18Cubes(); if (this.wells.length || this.worm) this.v18Wells(); };
+  // ---- barrel roll: a real 360-degree spiral (0.9 s) with slightly longer i-frames (0.95 s, was 0.7) ----
+  W('useAbility', function (o, i, slot) { const A = this.abilityOf(i, slot), s = this.ship, seat = this.seats[i], c0 = A && seat ? seat.cd[A[0]] || 0 : 0;
+    if (A && A[0] === 'bulwark') { if (s.dead || !this.up(i) || c0 > 0) return; seat.cd.bulwark = D.ABIL.bulwark.cd * A[1] * (1 - this.S(i, 'cdr')); seat.cdm = seat.cdm || {}; seat.cdm.bulwark = seat.cd.bulwark; s.bulw = BW.t; this.ev('bulw', 1); return; }
+    const r = o.call(this, i, slot);
+    if (A && A[0] === 'roll' && (seat.cd.roll || 0) > c0) { s.inv = max(s.inv, V18.ROLL_INV + this.S(i, 'rollInv')); s.rollS = s.roll >= 0 ? 1 : -1; s.rollT = V18.ROLL_T; s.rollN = (s.rollN || 0) + 1; }
+    return r; });
+  // ---- Bulwark Shield (pilot, bought as a pilot upgrade): blocks ALL damage from the front arc for 5 s ----
+  W('abilityList', function (o, i) { const out = o.call(this, i); if (i === PILOT && this.big(PILOT, 'b_bulwark')) out.push(['bulwark', 1]); return out; });
+  P.inBulw = function (x, y) { const s = this.ship; return s.bulw > 0 && abs(wrap(atan2(y - s.y, x - s.x) - s.a)) <= BW.arc; };
+  W('hitShip', function (o, x, y, h, st, b) { if (this.inBulw(x, y)) { this.ev('bwb', round(x), round(y)); return; } return o.call(this, x, y, h, st, b); });
+  W('chewTarget', function (o, e, tg, dps) { if (tg === this.ship && this.inBulw(e.x, e.y)) return; return o.call(this, e, tg, dps); });
+  P.v18Ship = function () {
+    const s = this.ship; if (s.rollT > 0) s.rollT = max(0, s.rollT - DT);
+    if (s.bulw > 0) { s.bulw = max(0, s.bulw - DT); const R = (this.geo ? this.geo().hr : 60) + BW.r;
+      for (const b of this.eb) { if (b.dead) continue; const dx = b.x - s.x, dy = b.y - s.y; if (dx * dx + dy * dy < R * R && this.inBulw(b.x, b.y)) { b.dead = 1; this.ev('x', b.id); this.ev('bwb', round(b.x), round(b.y)); } }
+      if (s.bulw <= 0) this.ev('bulw', 0); }
+    // bot pilots raise it when shots pour in from the front
+    const seat = this.seats[PILOT]; if (seat && !seat.human && this.big(PILOT, 'b_bulwark') && !(seat.cd.bulwark > 0) && !(s.bulw > 0)) { let n = 0; for (const b of this.eb) if (!b.dead && (b.x - s.x) ** 2 + (b.y - s.y) ** 2 < 330 * 330 && this.inBulw0(b.x, b.y)) n++; if (n >= 4) { const k = this.abilityList(PILOT).findIndex(A => A[0] === 'bulwark'); if (k >= 0) this.useAbility(PILOT, k); } }
+  };
+  P.inBulw0 = function (x, y) { const s = this.ship; return abs(wrap(atan2(y - s.y, x - s.x) - s.a)) <= BW.arc; };
+  P.v18Tick = function () { this.v18Ship(); this.v18Bites(); this.v18Cubes(); if (this.wells.length || this.worm) this.v18Wells(); };
 };
