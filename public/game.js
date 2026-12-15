@@ -493,7 +493,7 @@ function onSnap(m) {
   m.tm = m.T; const est = m.T - performance.now() / 1000;
   offset = offset == null || abs(est - offset) > 1 ? est : (est > offset ? offset + (est - offset) * 0.3 : offset + (est - offset) * 0.03);
   m.eMap = new Map(m.e.map(e => [e[0], e])); m.bMap = new Map(m.eb.map(b => [b[0], b])); m.pMap = new Map(m.pp.map(p => [p[0], p])); m.aMap = new Map(m.al.map(a => [a[0], a])); m.kMap = new Map(m.pk.map(p => [p[0], p]));
-  const prev = lastSnap; lastSnap = m; if (m.gx) { GAL.gx = m.gx; GAL.nodes = m.gx.n; } snaps.push(m); if (snaps.length > 30) snaps.shift();
+  const prev = lastSnap; lastSnap = m; if (m.gx) { GAL.gx = m.gx; GAL.nodes = m.gx.n; } try { v18BarkFrame(m); } catch (err) { } snaps.push(m); if (snaps.length > 30) snaps.shift();
   if (!prev || prev.ph !== m.ph) phaseChange(prev ? prev.ph : '', m.ph, m);
   hudDom(m);
 }
@@ -1989,8 +1989,37 @@ function callout(key, force) {
   if (!CO.seen[key]) { CO.seen[key] = now; CO.last[key] = now; commShow(C[0], C[1], 'HEADS UP', 'co_' + key); feedAdd('ℹ ' + C[1], 'w'); return true; }
   const tt = ST.CALLOUT_TOAST && ST.CALLOUT_TOAST[key]; if (tt && now - CO.last[key] > 40000) { CO.last[key] = now; toast('💠 ' + tt, '#e8f6ff'); return true; } return false;
 }
+// ----- v18: character barks (class events, with humour) + story-progress lines at mission start; every line is voiced -----
+const BK = { last: 0, n: {}, booms: [], ph: '', stage: {}, pgT: 0, full: 0, rollN: -1, rot: 0 };
+function bark(who, ev, force) {
+  const L = ST.BARKS && ST.BARKS[who] && ST.BARKS[who][ev]; if (!L || !VSET.on && !force) return false; const now = performance.now();
+  if (!force && (now - BK.last < 22000 || dlg.on || commT > 0.5)) return false; if (!force && random() > 0.55) return false;
+  const i = (BK.n[who + ev] = ((BK.n[who + ev] == null ? floor(random() * L.length) : BK.n[who + ev]) + 1) % L.length);
+  BK.last = now; commShow(who, L[i], 'CREW CHATTER', `bk_${who}_${ev}_${i}`); return true;
+}
+function v18Stage(s) { const gx = (typeof GAL !== 'undefined' && GAL.gx) || null; if (gx && gx.g === 2) return 'g2'; const md = s.md || 0; return md < 4 ? 'g1e' : md < 8 ? 'g1m' : 'g1l'; }
+function v18Progress(s) {   // a story-progress line from a crew member (rotating) at the start of a mission, plus Szarkath once per stage
+  const st = v18Stage(s), P = ST.PROG && ST.PROG[st]; if (!P || dlg.on) return;
+  if (!BK.stage[st]) { BK.stage[st] = 1; BK.last = performance.now(); commShow('szarkath', P.szarkath, 'INCOMING TRANSMISSION', `pg_${st}_szarkath`); return; }
+  if (random() > 0.6) return; const crew = ['skids', 'boomer', 'finn', 'mort', 'ophelia', 'ember'], who = crew[BK.rot++ % 6]; BK.last = performance.now(); commShow(who, P[who], 'CREW CHATTER', `pg_${st}_${who}`);
+}
+function v18BarkFrame(s) {
+  if (!s) return; if (s.ph !== BK.ph) { if (s.ph === 'mission') BK.pgT = performance.now() + 5500; BK.ph = s.ph; BK.full = 0; }
+  if (BK.pgT && performance.now() > BK.pgT) { BK.pgT = 0; if (s.ph === 'mission' && commT <= 0.5) v18Progress(s); }
+  const sh = s.sh; if (!sh || s.ph !== 'mission') return;
+  if (sh.rl && sh.rl[1] !== BK.rollN) { BK.rollN = sh.rl[1]; bark('skids', 'roll'); }
+  if (sh.eu >= 40 && !BK.full) { BK.full = 1; bark('mort', 'full'); } else if (sh.eu < 30) BK.full = 0;
+}
+function v18BarkEvent(k, e) {
+  if (BK.ph !== 'mission') return;
+  if (k === 'boom' && e[3] >= 1) { const now = performance.now(); BK.booms.push(now); while (BK.booms.length && now - BK.booms[0] > 6000) BK.booms.shift(); if (BK.booms.length >= 5) { BK.booms.length = 0; bark(random() < 0.5 ? 'boomer' : 'ember', 'streak'); } }
+  else if (k === 'shb') bark('ophelia', 'shb'); else if (k === 'shu') bark('ophelia', 'shu');
+  else if (k === 'pwr' && e[1] === 0) bark('mort', 'lock'); else if (k === 'sd') bark('finn', 'sd');
+  else if (k === 'bpatch') bark('finn', 'patch'); else if (k === 'bulw' && e[1]) bark('skids', 'bulw');
+  else if (k === 'cdf' && CO.seen.cube && performance.now() - CO.seen.cube > 8000) bark(random() < 0.5 ? 'boomer' : 'ember', 'cube');
+}
 function v18Event(e, s) {
-  const k = e[0]; if (v18CubeEvent(k, e)) return;
+  const k = e[0]; v18BarkEvent(k, e); if (v18CubeEvent(k, e)) return;
   if (k === 'rfl') callout('pearl');
   else if (k === 'bite' && e[3] === 0) callout('bite');
   else if (k === 'latch' && e[2] === 0) callout('potato');
@@ -2770,6 +2799,6 @@ ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline inse
 ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
 ASPR.aw = () => playerSprite(2);
 
-window.TSS = { v18: { VOICE, VSET, vSet, get dlg() { return dlg; } }, get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
+window.TSS = { v18: { VOICE, VSET, vSet, CO, BK, bark, callout, get dlg() { return dlg; }, get commT() { return commT; } }, get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

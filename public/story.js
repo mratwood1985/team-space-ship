@@ -105,6 +105,40 @@ const INTRO = [
   ['ember', 'At whatever aims at us first.'],
   ['cmd', 'Hostile movement near first contact. Pick a target and go.'],
 ];
+// v18: more voice for every character. BARKS[who][event] = lines (said now and then when it happens); PROG[stage][who] = one line per
+// story stage (Galaxy 1 early / mid / late, Galaxy 2), said at the start of a mission. All voiced as bk_<who>_<event>_<i> and pg_<stage>_<who>.
+const BARKS = {
+  skids: { roll: ['Wheee! Sorry. Professional wheee.', 'Barrel roll! The barrel is fine. The barrel always lives.'],
+    bulw: ['Bulwark up! Point the pretty end at the problem.', 'Front shield is on. Time for a very rude entrance.'] },
+  boomer: { streak: ['Five down! That is not a fight any more, mate, that is a clean-up.', 'Beauty! Someone write that down, it is going on my resume.'],
+    cube: ['My missile bounced off a cube. Off a CUBE. I am filing a complaint with geometry.', 'Lasers on the boxes, rockets on everything else. Got it. Hate it.'] },
+  finn: { sd: ['Section down. I have seen worse. Mostly on this ship, admittedly.', 'Patching it now. If you hear humming, that is me, not the hull.'],
+    patch: ['Bite hole patched. Please stop letting things eat us.', 'Another hole sealed. Low on tape, high on optimism.'] },
+  mort: { lock: ['Power is out. The reactor and I are not speaking right now.', 'Lockout. Twenty seconds. Use them to reflect on your choices.'],
+    full: ['All forty squares lit. The reactor is purring. Or screaming. Hard to tell.', 'Every square full. Enjoy it, we have about twenty seconds of glory.'] },
+  ophelia: { shb: ['Shield is down! Rebooting. Do try not to get shot for twenty seconds.', 'Shield collapsed. I have a chart that predicted this. Nobody read it.'],
+    shu: ['Shield is back. You are welcome, as usual.', 'Shield online. Please treat it better this time.'] },
+  ember: { streak: ['Ha! Five! Bring me ten, I am only just warmed up.', 'Did you see that? Tell me somebody saw that.'],
+    cube: ['Cubes that only lasers can hurt. Finally, an enemy that respects the classics.', 'Square ships. I will make them round.'] },
+};
+const PROG = {
+  g1e: { skids: 'Fun fact: my courier licence said never again. Space did not read it.', boomer: 'Unknown sector, unknown enemies, unknown snacks. I packed explosives for all three.',
+    finn: 'Medical bay is stocked: two bandages and a very confident attitude.', mort: 'The reactor asked where we are going. I said adventure. It made a noise.',
+    ophelia: 'I have drafted a safety report on this mission. Page one: why are we here.', ember: 'Unknown sector, unknown enemies. Good. I hate knowing things.',
+    szarkath: 'You are crumbs in my sea, little ship. Crumbs do not frighten the tide.' },
+  g1m: { skids: 'We are getting a reputation out here. Mostly run, but it is a start.', boomer: 'Every outpost we blow up, two more appear. Like hydras, but with paperwork.',
+    finn: 'The hull is held together by welds, stubbornness and one very good sticker.', mort: 'I talk to the engines every night. They talk back now. That is new.',
+    ophelia: 'Statistically we should be dead three times over. I rechecked. Still true.', ember: 'The crocs have a song about us now. It is mostly screaming. I love it.',
+    szarkath: 'You have drowned some of my sons. The sea remembers every name.' },
+  g1l: { skids: 'The throne is close. I am parking on it. Diagonally.', boomer: 'Big finale coming. I saved my best explosive. It is labelled do not.',
+    finn: 'Whatever happens at the throne, I will put the ship back together after. Probably.', mort: 'Final push. I promised the reactor a holiday. I lied.',
+    ophelia: 'If we survive the throne I am publishing. Title: I Told You So, volume two.', ember: 'Throne room next. I am wearing my good scales.',
+    szarkath: 'Come to my throne, then. The deep has waited ten thousand years. It can wait for your screams.' },
+  g2: { skids: 'New galaxy, same driving. The universe has been warned.', boomer: 'Insect empire with crystal ships. Crystals shatter, mate. Science!',
+    finn: 'New galaxy. Same ship. Same tape. Different screaming.', mort: 'New galaxy, new physics? No? Same physics. Pity.',
+    ophelia: 'New galaxy. New report. The appendix is already longer than the first one.', ember: 'New galaxy, new arenas. They do not know me yet. Give it an hour.',
+    szarkath: 'You fled to another galaxy. The tide follows the moon, and I am its gravity.' },
+};
 // v18: one-time callouts (per session) that explain what is happening to the ship; voiced as co_<key>
 const CALLOUTS = {
   pearl: ['ophelia', 'Pearl shields! Lasers just bounce off that shine. Only bombs, missiles and ion cannons crack them. I did put this in my report.'],
@@ -132,6 +166,6 @@ const FINN_VAR = {
 };
 const CARE_VAR = ['Care package dropped! Hull patched and a few shiny things for you. Mireth always pay.', 'Package away! Some hull patches and a few credits. Do not spend it all at once.', 'Special delivery from the Mireth! We fixed your hull and left you a tip.'];
 const THR_TIP = 'Heads up. The engines spool up slowly, so give them a moment. The generator makes five a second. Each reroute square drains a quarter a second, and yes, you can fill all forty. Fill them all and the lights go out in about twenty seconds. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
-const out = { CALLOUTS, CALLOUT_TOAST, FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
+const out = { BARKS, PROG, CALLOUTS, CALLOUT_TOAST, FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.STORY = out;
 })(typeof window !== 'undefined' ? window : globalThis);

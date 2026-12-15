@@ -17,4 +17,6 @@ for (const [id, who, text] of S.csLines()) L.push({ id, who, text: dots(text) })
 S.CAT_COMMS.forEach((c, i) => L.push({ id: 'cat' + i, who: c[0], text: c[1] }));
 S.CARE_VAR.forEach((t, i) => L.push({ id: 'cat_care_' + i, who: 'tavi', text: t }));
 for (const k in S.CALLOUTS || {}) L.push({ id: 'co_' + k, who: S.CALLOUTS[k][0], text: S.CALLOUTS[k][1] });   // v18
+for (const w in S.BARKS || {}) for (const k in S.BARKS[w]) S.BARKS[w][k].forEach((t, i) => L.push({ id: `bk_${w}_${k}_${i}`, who: w, text: t }));   // v18
+for (const st in S.PROG || {}) for (const w in S.PROG[st]) L.push({ id: `pg_${st}_${w}`, who: w, text: S.PROG[st][w] });
 console.log(JSON.stringify(L));

@@ -10,7 +10,7 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
 const VDIR = path.join(__dirname, '../public/voice'), VIDX = JSON.parse(fs.readFileSync(path.join(VDIR, 'index.json'), 'utf8'));
 const mk = () => { const r = new Room('T' + Math.random().toString(36).slice(2, 6), false); r.phase = 'map'; r.makeOptions(); return r; };
 const tap = r => { const L = []; const e0 = r.ev.bind(r); r.ev = (...a) => { L.push(a); e0(...a); }; return L; };
-const SECT = {};
+const SECT = {}; let SECT_LIVE = null;
 // ---- 1. bugs: the MISSION COMPLETE banner no longer sticks; every voice line has a clip; Esc menu voice toggle ----
 SECT.bugs = async () => {
   check(/steps\(4\)'\]\[i % 4\]\} backwards\}/.test(gjs) && !/steps\(4\)'\]\[i % 4\]\} both\}/.test(gjs), '1: UI entrance animations no longer pin opacity (fill-mode backwards, was both: kept the MISSION COMPLETE banner on top)');
@@ -110,9 +110,49 @@ SECT.pilot = async () => {
   const b = { id: r.id(), x: s.x + Math.cos(s.a) * 95, y: s.y + Math.sin(s.a) * 95, vx: 0, vy: 0, t: 0, life: 2, r: 4, dm: 1 }; r.eb.push(b); r.step(); check(b.dead, '6: enemy shots entering the front arc are destroyed');
   steps(r, 5.2); check(!(s.bulw > 0), '6: it drops after ~5 s');
 };
+// ---- 7. more voice: class barks + story-progress lines, all voiced ----
+SECT.voices = async () => {
+  const crew = ['skids', 'boomer', 'finn', 'mort', 'ophelia', 'ember']; let nb = 0, miss = [];
+  for (const w of crew) { const B = ST.BARKS[w]; check(B && Object.keys(B).length >= 2 && Object.values(B).every(a => a.length >= 2), `7: ${w} has ${Object.keys(B || {}).length} class-event barks (${Object.keys(B || {}).join(', ')})`);
+    for (const k in B) B[k].forEach((t, i) => { nb++; if (!VIDX[`bk_${w}_${k}_${i}`]) miss.push(`bk_${w}_${k}_${i}`); }); }
+  const st = ['g1e', 'g1m', 'g1l', 'g2']; for (const g of st) for (const w of [...crew, 'szarkath']) if (!ST.PROG[g][w] || !VIDX[`pg_${g}_${w}`]) miss.push(`pg_${g}_${w}`);
+  check(miss.length === 0, `7: ${nb} barks + ${st.length * 7} story-progress lines (Galaxy 1 early/mid/late, Galaxy 2) all have voice clips (missing: ${miss.join(',') || 'none'})`);
+  check(VIDX.pg_g1e_szarkath === 'szarkath' && /szarkath': \('en-US-ChristopherNeural'.*rubberband=pitch=0\.82/.test(fs.readFileSync(path.join(__dirname, '../tools/gen-voice.py'), 'utf8')), '7: Szarkath\'s new lines use his deep bass voice chain (not a clone)');
+  check(/function v18BarkEvent/.test(gjs) && /bark\('mort', 'lock'\)/.test(gjs) && /bark\('ophelia', 'shb'\)/.test(gjs) && /'streak'/.test(gjs) && /v18Progress/.test(gjs), '7: barks fire on class events (roll, kill streaks, shield break/online, power lockout, all 40 squares, section down, bite patch, Bulwark, cube deflects), throttled');
+};
 module.exports = SECT;
+// ---- live client: banner, Esc menu voices toggle, voiced story line at mission start ----
+const LIVE = async () => {
+  let puppeteer; try { puppeteer = require('puppeteer-core'); } catch (e) { console.log('(no puppeteer-core: live client checks skipped)'); return; }
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+  try { const p = await b.newPage(); await p.setViewport({ width: 1400, height: 900 }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    const dev = o => p.evaluate(o => TSS.send(Object.assign({ t: 'dev' }, o)), o), send = o => p.evaluate(o => TSS.send(o), o);
+    await p.goto(BASE + '/?room=V18' + Math.floor(Math.random() * 99999)); await p.waitForSelector('#prefroles [data-r="0"]'); await p.click('#prefroles [data-r="0"]'); await p.click('#go'); await sleep(1500);
+    await send({ t: 'start' }); await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'intro', { timeout: 20000 });
+    await sleep(2500); const v0 = await p.evaluate(() => ({ played: TSS.v18.VOICE.played, synth: TSS.v18.VOICE.synth }));
+    check(v0.played + v0.synth >= 1, `live: intro cutscene lines are voiced (${v0.played} clips, ${v0.synth} speech)`);
+    await p.keyboard.press('Escape'); await send({ t: 'ready', v: 1 }); await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'map', { timeout: 20000 });
+    await p.evaluate(() => document.getElementById('b-menu').click()); await sleep(300);
+    const t1 = await p.evaluate(() => document.getElementById('mvoices') && document.getElementById('mvoices').innerText); check(/Voices: on/.test(t1 || '') && await p.$('#mvvol'), `live: Esc menu has "${t1}" + a voice volume slider (default on)`);
+    await p.click('#mvoices'); await sleep(200); const st = await p.evaluate(() => localStorage.getItem('sbVoices')); check(/"on":false/.test(st || ''), `live: toggling saves the choice (${st})`);
+    await p.reload(); await p.waitForFunction(() => window.TSS && TSS.v18); const on2 = await p.evaluate(() => TSS.v18.VSET.on); check(on2 === false, 'live: voices stay off after a reload');
+    await p.evaluate(() => TSS.v18.vSet(true, 1)); await p.waitForSelector('#prefroles [data-r="0"]'); await p.click('#prefroles [data-r="0"]'); await p.click('#go'); await sleep(1500);
+    await p.waitForFunction(() => TSS.snap && TSS.snap.ph, { timeout: 20000 }); const ph = await p.evaluate(() => TSS.snap.ph); if (ph === 'lobby') { await send({ t: 'start' }); await sleep(800); }
+    if (await p.evaluate(() => TSS.snap.ph === 'intro')) { await p.keyboard.press('Escape'); await send({ t: 'ready', v: 1 }); }
+    await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'map', { timeout: 20000 });
+    await dev({ op: 'mission', i: 0, over: { type: 'pirates', level: 2, kind: 'side', mod: 'none', ch: 0, pre: 0, wormAt: -1, invAt: -1 } }); await dev({ op: 'ship', v: { inv: 999 } });
+    await sleep(7500); const c = await p.evaluate(() => ({ txt: document.getElementById('comm').innerText, stage: JSON.stringify(TSS.v18.BK.stage) }));
+    check(/g1e/.test(c.stage) && /crumbs/i.test(c.txt), `live: Szarkath's story-stage line plays at the mission start ("${c.txt.replace(/\s+/g, ' ').slice(0, 80)}")`);
+    await dev({ op: 'clear' }); await p.waitForFunction(() => TSS.snap.ph === 'result' || TSS.snap.ph === 'upgrade', { timeout: 30000 }); await sleep(1500);
+    for (let i = 0; i < 20 && (await p.evaluate(() => TSS.snap.ph)) !== 'map'; i++) { await send({ t: 'ready', v: 1 }); await sleep(800); }
+    await sleep(1500); const bn = await p.evaluate(() => { const e = document.getElementById('banner'), cs = getComputedStyle(e); return { ph: TSS.snap.ph, vis: cs.visibility, op: +cs.opacity, txt: e.innerText.slice(0, 30) }; });
+    check(bn.ph === 'map' && (bn.vis === 'hidden' || bn.op < 0.05), `live: after the mission the MISSION COMPLETE banner is gone on the map (${JSON.stringify(bn)})`);
+    check(errs.length === 0, `live: no page errors (${errs.slice(0, 2).join(' | ')})`);
+  } finally { await b.close(); }
+};
+SECT_LIVE = LIVE;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();
-  if (SECT.live) await SECT.live();
+  if (SECT_LIVE) await SECT_LIVE();
   console.log(ok ? 'V18 TESTS PASSED' : 'V18 TESTS FAILED'); process.exit(ok ? 0 : 1);
 })();
