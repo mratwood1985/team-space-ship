@@ -1161,7 +1161,7 @@ function drawWorld(o, T) {
     if (a[1] === 'pax') { cx.drawImage(glow('#ffe9a0', 60), a[2] - 60, a[3] - 60); cx.strokeStyle = 'rgba(255,230,140,.7)'; cx.lineWidth = 2; cx.setLineDash([8, 8]); cx.beginPath(); cx.arc(a[2], a[3], 150, 0, TAU); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#ffe9a0'; cx.font = 'bold 14px monospace'; cx.textAlign = 'center'; cx.fillText('PASSENGERS: fly close to pick them up', a[2], a[3] - 100); }
     if (a[1] === 'pod') { if ((T * 2 | 0) % 2) cx.drawImage(glow('#66ff66', 18), a[2] - 18, a[3] - 18); cx.strokeStyle = 'rgba(100,255,100,.6)'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.arc(a[2], a[3], 110, 0, TAU); cx.stroke(); cx.setLineDash([]); if (a[6] > 0) { cx.strokeStyle = '#7f7'; cx.lineWidth = 5; cx.beginPath(); cx.arc(a[2], a[3], 26, -PI / 2, -PI / 2 + TAU * a[6]); cx.stroke(); } hpBar(a[2], a[3] - 26, 34, a[5], '#7f7'); }
   }
-  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view); v15World(o, T);
+  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view); v15World(o, T); v18World(T);
   // enemies
   for (const e of o.e) drawEnemy(e, T, view);
   // ship
@@ -1224,7 +1224,7 @@ function drawEnemy(e, T, view) {
   const [id, t, x, y, a, hp, warp, paint, ports, shf] = e, sc = e[13] || 1, Tt = scaledType(t, sc); if (!view(x, y, Tt.r + 80)) return;
   if (warp) { cx.strokeStyle = 'rgba(160,255,170,.7)'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x - cos(a) * 200, y - sin(a) * 200); cx.lineTo(x, y); cx.stroke(); cx.drawImage(glow('#aaffaa', 30), x - 30, y - 30); return; }
   if (t === 10) { blit(rockSprite(hp, id), x, y, a); return; }
-  if (v13DrawEnemy(e, T, x, y, a, Tt)) return;
+  if (v18DrawEnemy(e, T, x, y, a, Tt) || v13DrawEnemy(e, T, x, y, a, Tt)) return;
   const sp = enemySprite(t, sc); if (!sp) return; const bs = sp.bs || 1;
   const big = Tt.mp;
   const back = big ? (Tt.hull.k === 'tri' ? Tt.hull.a * 0.75 : Tt.hull.k === 'circ' ? 0 : (Tt.hull.a || Tt.r) + 4) : Tt.r * 0.6, gr_ = big ? 20 + Tt.sz * 6 : 10;
@@ -1988,7 +1988,7 @@ function callout(key, force) {
   const tt = ST.CALLOUT_TOAST && ST.CALLOUT_TOAST[key]; if (tt && now - CO.last[key] > 40000) { CO.last[key] = now; toast('💠 ' + tt, '#e8f6ff'); return true; } return false;
 }
 function v18Event(e, s) {
-  const k = e[0];
+  const k = e[0]; if (v18CubeEvent(k, e)) return;
   if (k === 'rfl') callout('pearl');
   else if (k === 'bite' && e[3] === 0) callout('bite');
   else if (k === 'latch' && e[2] === 0) callout('potato');
@@ -1996,6 +1996,49 @@ function v18Event(e, s) {
   else if (k === 'bpatch') feedAdd('🔧 Bite hole patched' + (e[1] ? ` (${e[1]} left)` : ' (hull clean)'), 'i');
 }
 function v18Label(x, y, txt, col) { cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; const w = cx.measureText(txt).width + 10; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(x - w / 2, y - 11, w, 15); cx.fillStyle = col; cx.fillText(txt, x, y); }
+// ----- v18: the Tessarine Lattice (shimmering teal-and-black cube ships; big ones are stacks of blocks that break away) -----
+const rnd18 = (a, b) => a + random() * (b - a), V18D = D.V18, CUBE_SPR = new Map(), CUBE_DEB = [];
+function cubeSprite(sz) {   // one block: black body, bevelled teal edges, an inner facet and a teal core (cached per size)
+  sz = max(6, round(sz)); let c = CUBE_SPR.get(sz); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = sz + 4; c.hw = c.hh = (sz + 4) / 2; const x = c.getContext('2d'), h = sz / 2, o = 2;
+  const g = x.createLinearGradient(o, o, o + sz, o + sz); g.addColorStop(0, '#0f2a2c'); g.addColorStop(0.5, '#030607'); g.addColorStop(1, '#0a1416'); x.fillStyle = g; x.fillRect(o, o, sz, sz);
+  x.fillStyle = 'rgba(64,240,220,.22)'; x.beginPath(); x.moveTo(o, o); x.lineTo(o + sz, o); x.lineTo(o + sz * 0.8, o + sz * 0.2); x.lineTo(o + sz * 0.2, o + sz * 0.2); x.closePath(); x.fill();   // lit top bevel
+  x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.moveTo(o + sz, o + sz); x.lineTo(o, o + sz); x.lineTo(o + sz * 0.2, o + sz * 0.8); x.lineTo(o + sz * 0.8, o + sz * 0.8); x.closePath(); x.fill();
+  x.strokeStyle = '#3ff0dc'; x.lineWidth = max(1, sz / 16); x.strokeRect(o + 0.5, o + 0.5, sz - 1, sz - 1);
+  x.strokeStyle = 'rgba(80,255,230,.55)'; x.lineWidth = max(1, sz / 28); x.strokeRect(o + sz * 0.2, o + sz * 0.2, sz * 0.6, sz * 0.6);
+  x.beginPath(); for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { x.moveTo(o + a * sz, o + b * sz); x.lineTo(o + sz * (0.2 + 0.6 * a), o + sz * (0.2 + 0.6 * b)); } x.stroke();
+  const cg = x.createRadialGradient(o + h, o + h, 0, o + h, o + h, sz * 0.22); cg.addColorStop(0, 'rgba(180,255,245,.95)'); cg.addColorStop(1, 'rgba(40,220,200,0)'); x.fillStyle = cg; x.fillRect(o, o, sz, sz);
+  CUBE_SPR.set(sz, c); return c;
+}
+// block layouts in block units (the first ones are the core; the last ones break off first)
+const CUBE_LAY = { 1: [[0, 0]], 5: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]],
+  13: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1], [2, 0], [-2, 0], [0.5, 2], [0.5, -2]] };
+function v18DrawEnemy(e, T, x, y, a, Tt) {
+  if (!Tt.cube) return false;
+  const B = V18D.BLOCKS[e[1]] || 1, lay = CUBE_LAY[B], nb = B > 1 ? max(1, Math.ceil(e[5] * B)) : 1, r = Tt.r, bs = B === 1 ? r * 1.35 : B === 5 ? r * 0.68 : r * 0.5, spr = cubeSprite(bs), T2 = T * 2.2 + e[0] * 0.37;
+  cx.drawImage(glow('#2ee8d0', r * 1.5), x - r * 1.5, y - r * 1.5, r * 3, r * 3);   // teal aura
+  cx.save(); cx.translate(x, y); cx.rotate(a + (B === 1 ? T * 0.9 + e[0] : 0)); const breathe = B > 1 ? 1 + 0.035 * sin(T * 1.7 + e[0]) : 1;
+  for (let i = 0; i < nb; i++) { const q = lay[i], bx = q[0] * bs * 1.04 * breathe, by = q[1] * bs * 1.04 * breathe; cx.drawImage(spr, bx - spr.hw, by - spr.hh);
+    const sh = sin(T2 * 2 - (q[0] + q[1]) * 0.9); if (sh > 0.35) { cx.globalAlpha = (sh - 0.35) * 0.55; cx.fillStyle = '#9ffff0'; cx.fillRect(bx - bs / 2, by - bs / 2, bs, bs); cx.globalAlpha = 1; } }   // shimmer sweeping across the blocks
+  cx.fillStyle = 'rgba(60,255,225,.8)'; const bk = B === 1 ? 0 : -1; cx.fillRect(-r * 0.95 - 4, -2, 5, 4); if (B > 1) { cx.fillRect(-r * 0.95 - 4, -bs * 0.6, 4, 3); cx.fillRect(-r * 0.95 - 4, bs * 0.6 - 3, 4, 3); }   // thruster slits
+  cx.restore();
+  if (e[5] < 1) hpBar(x, y - r - 12, r * 1.7, e[5], '#3ff0dc');
+  if (CO.seen.cube && performance.now() - CO.seen.cube < 45000) v18Label(x, y - r - 20, '▣ TESSARINE · lasers / ion only', '#7ffff0');
+  return true;
+}
+let v18Wt = 0;
+function v18World(T) {   // tumbling blocks that broke off a cube ship
+  const now = performance.now(), dt = v18Wt ? min(0.1, (now - v18Wt) / 1000) : 0; v18Wt = now;
+  for (let i = CUBE_DEB.length - 1; i >= 0; i--) { const d = CUBE_DEB[i]; d.t -= dt; if (d.t <= 0) { CUBE_DEB.splice(i, 1); continue; } d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.sp * dt;
+    blit(cubeSprite(d.s), d.x, d.y, d.a, 1, min(1, d.t / 0.8)); }
+}
+function v18CubeEvent(k, e) {
+  if (k === 'cdf') { const x = e[1], y = e[2]; ring(x, y, 8, 46, 0.3, '#5ffff0', 2); sparks(x, y, 10, '#8ffff4', 260, 0.35, 1.8); const a = random() * TAU; P({ k: 2, x, y, life: 0.2, max: 0.2, r: 34, c: '#40e8d8' });
+    CUBE_DEB.length < 40 && CUBE_DEB.push({ x, y, vx: cos(a) * 420, vy: sin(a) * 420, a, sp: 18, t: 0.45, s: 5 }); if (gate('cdf', 90)) tone(2900, 0.06, 'triangle', 0.05, 1800, x); callout('cube'); return 1; }
+  if (k === 'cblk') { const a = random() * TAU; if (CUBE_DEB.length < 40) CUBE_DEB.push({ x: e[2], y: e[3], vx: cos(a) * rnd18(60, 160), vy: sin(a) * rnd18(60, 160), a, sp: rnd18(-4, 4), t: 2.2, s: 22 }); sparks(e[2], e[3], 14, '#5ffff0', 200, 0.5, 2); ring(e[2], e[3], 6, 60, 0.35, '#2ee8d0', 3); if (gate('cblk', 120)) noise(0.2, 0.12, 1600, 300, 'bandpass', e[2]); return 1; }
+  if (k === 'cube') { callout('cube'); return 1; }
+  return 0;
+}
 function v13Event(e, s) {
   const k = e[0];
   if (k === 'rfl') { if (e[3] === 9) { if (gate('rfl9', 60)) { ring(e[1], e[2], 10, 46, 0.25, '#e8f6ff', 2); } } else { ring(e[1], e[2], 4, 30, 0.22, '#ffffff', 2); sparks(e[1], e[2], 6, '#dff4ff', 220, 0.3, 1.6); if (gate('rfl', 70)) tone(2400, 0.08, 'sine', 0.05, 3600, e[1]); } return 1; }
@@ -2394,7 +2437,7 @@ function galTip() {
   if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet, belt, station or convoy is a mission (its card is next to it). Jump gates at the edge lead to the next systems. Click one to vote.' : GV.mode === 'sec' ? 'Star systems and deep-space sites of this sector, joined by jump lines. Click a marked one to vote, your own to open its system map.' : 'The whole galaxy turns slowly. Sectors are tinted by who controls them (as far as you know). Click a sector to open it.') + ' · Z zoom out · X zoom in</span>'; return; }
   if (t.op) { const op = t.op, M = MTYPES[op.type] || { n: op.type, d: '' }, v = (s.votes && s.votes[op.id]) || 0;
     el.innerHTML = `<b class="y">${esc9(opLine(op))}</b> · ${op.kind === 'main' ? '★ MAIN' : '◇ SIDE'} · <span class="d${op.diff}">${DIFFS[op.diff].n}</span> · Lv ${op.level} · ${esc9(M.n)}${op.hard ? ' · <b style="color:#f66">HEAVILY DEFENDED</b>' : ''}<br><span class="small">${M.d || ''}${op.mod && op.mod !== 'none' ? ' · ' + (MODL[op.mod] || '☄ ' + op.mod) : ''} · ${op.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '%'} · Reward ×${DIFFS[op.diff].m}</span>${v13Card(op)}<br>${s.my === op.id ? '<b style="color:#ffd24a">✓ your vote</b>' : '<b>click to vote</b>'}${v ? ' · ' + v + ' vote' + (v > 1 ? 's' : '') : ''}`; return; }
-  if (t.k === 'sector') { const sc = g.sec[t.id]; el.innerHTML = `<b style="color:${CTL_COL[sc[4]]}">${esc9(sc[1])}</b> · ${CTL_N[sc[4]]}${t.id === g.sec0 ? ' · <b style="color:#7ff">YOU ARE HERE</b>' : ''}<br><span class="small">click to open the sector map</span>`; return; }
+  if (t.k === 'sector') { const sc = g.sec[t.id]; el.innerHTML = `<b style="color:${CTL_COL[sc[4]]}">${esc9(sc[1])}</b> · ${CTL_N[sc[4]]}${t.id === g.sec0 ? ' · <b style="color:#7ff">YOU ARE HERE</b>' : ''}${sc[6] ? '<br><b style="color:#5ffff0">▣ Tessarine Lattice space</b><span class="small"> · heavy cube-ship presence: rockets, missiles and bombs deflect, use lasers and ion</span>' : ''}<br><span class="small">click to open the sector map</span>`; return; }
   const n = GAL.nodes.find(q => q[0] === t.id); if (!n) { el.innerHTML = ctrl; return; }
   if (n[2] === 'unk') { el.innerHTML = '<b style="color:#889">Unexplored</b><br><span class="small">dark space: jump closer to see what is there</span>'; return; }
   const st = { free: '<span style="color:#7ff">Resistance</span>', kingdom: n[14] ? '<span style="color:#aab">neutral</span>' : '<span style="color:#f77">Kingdom-held</span>', destroyed: '<span style="color:#999">DESTROYED</span>', razed: '<span style="color:#aaa">razed</span>' }[n[5]] || n[5];
@@ -2584,7 +2627,7 @@ function galLevelDraw(x, g, s, T) {
   x.setLineDash([]);
   for (const sc of g.sec) { const [px, py] = P.get(sc[0]), seen = sc[5], c = CTL_COL[sc[4]];
     if (!seen) { x.globalAlpha = 0.92; x.drawImage(glow('#000000', 62), px - 62, py - 62); x.globalAlpha = 1; x.fillStyle = '#556'; x.font = 'bold 15px monospace'; x.textAlign = 'center'; x.fillText('?', px, py + 5); }
-    else { x.globalAlpha = 0.55; x.drawImage(glow(c, 46), px - 46, py - 46); x.globalAlpha = 1; x.strokeStyle = c; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 20, 0, TAU); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText(sc[1], px, py + 34); }
+    else { x.globalAlpha = 0.55; x.drawImage(glow(c, 46), px - 46, py - 46); x.globalAlpha = 1; x.strokeStyle = c; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 20, 0, TAU); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText(sc[1], px, py + 34);  if (sc[6]) { const c9 = cubeSprite(10), c7 = cubeSprite(7); x.drawImage(c9, px + 10, py - 20); x.drawImage(c7, px + 20, py - 9); x.fillStyle = '#5ffff0'; x.font = 'bold 9px monospace'; x.fillText('▣ TESSARINE SPACE', px, py + 45); } }
     if (sc[0] === GV.sec) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(px, py, 27, 0, TAU); x.stroke(); }
     hit.push({ k: 'sector', key: 's' + sc[0], id: sc[0], x: px, y: py, r: 30 }); }
   const Y = P.get(g.sec0); if (Y) { x.save(); x.translate(Y[0], Y[1] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', 0, -10); x.restore();

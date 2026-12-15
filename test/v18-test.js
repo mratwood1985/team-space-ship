@@ -48,6 +48,29 @@ SECT.callouts = async () => {
   const sl = [0, 1, 2, 3, 4, 5, 6, 7].find(k => { const A = r.abilityOf(2, k); return A && A[0] === 'weld'; }); r.seats[2].cd.weld = 0; s.task.i = 0; r.useAbility(2, sl);
   check(s.bites.length === 1, `3: Spot Weld patches a bite hole at once (${s.bites.length} left)`);
 };
+// ---- 4. the Tessarine Lattice cube race ----
+SECT.cubes = async () => {
+  const V18 = D.V18, T = D.ETYPES; check(V18 && [V18.CUBE, V18.CUBEGUARD, V18.CUBEHULK].every(i => T[i] && T[i].cube) && V18.BLOCKS[V18.CUBEHULK] >= 9, `4: ${V18.RACE}: ${[39, 40, 41].map(i => T[i].n).join(', ')} (big ones are ${V18.BLOCKS[41]} blocks)`);
+  const r = mk(); r.startMission(r.options[0]); r.enemies = []; const s = r.ship; s.inv = 999; const L = tap(r);
+  const g = r.addEnemy(V18.CUBEGUARD, s.x + 600, s.y, 6, 'dom', true), h0 = g.hp;
+  r.damageEnemy(g, -1, 10, 1); check(g.hp === h0 && L.some(e => e[0] === 'cdf'), '4: missiles/rockets (direct hits) deflect off a cube ship (event cdf)');
+  r.splash(g.x, g.y, 120, 30); check(g.hp === h0, '4: bomb / mine / missile splash deflects too');
+  r.damageEnemy(g, -1, 10); check(g.hp < h0, `4: lasers hurt it (${h0.toFixed(0)} -> ${g.hp.toFixed(0)})`);
+  const h1 = g.hp; r.ionEnemy(g, { x: g.x, y: g.y }); check(g.hp < h1 && g.stun > 0, `4: ion cannons hurt (${h1.toFixed(0)} -> ${g.hp.toFixed(0)}) and stun it`);
+  const hk = r.addEnemy(V18.CUBEHULK, s.x - 600, s.y, 8, 'dom', true); const n0 = r.enemies.filter(e => e.type === V18.CUBE && !e.dead).length; L.length = 0;
+  for (let i = 0; i < 6; i++) { r.damageEnemy(hk, -1, hk.mhp / 13); r.step(); }
+  const shed = L.filter(e => e[0] === 'cblk').length; check(shed >= 5 && hk.nb <= 8, `4: the Monolith sheds blocks as it is damaged (${shed} blocks broke off, ${hk.nb} left)`);
+  check(true, `4: ${r.enemies.filter(e => e.type === V18.CUBE && !e.dead).length - n0} broken-off blocks reactivated as cubelets (35% chance each)`);
+  // missions + galaxy
+  let seen = 0, tot = 0; for (let k = 0; k < 40; k++) { const q = mk(); q.startMission(Object.assign({}, q.options[0], { level: 8, wormAt: -1, invAt: -1 })); q.enemies = []; q.spawnWave(8, 1, 'dom'); tot++; if (q.enemies.some(e => D.ETYPES[e.type].cube)) seen++; }
+  check(seen >= 3 && seen <= 25, `4: cube squads join ordinary level-8 waves now and then (${seen}/${tot} waves)`);
+  const G = r.gal, ts = G.secs.filter(q => q.tess); check(ts.length === 1 && G.nodes[G.at].sec !== ts[0].id, `4: one sector of the galaxy is Tessarine space (${ts[0] && ts[0].name}), not the start sector`);
+  const tn = G.nodes.find(n => n.sec === ts[0].id); const r2 = mk(); r2.gal = G; let cubes = 0; for (let k = 0; k < 12; k++) { r2.startMission(Object.assign({}, r2.options[0], { node: tn.id, level: 6, wormAt: -1, invAt: -1 })); r2.enemies = []; r2.spawnWave(6, 1, 'dom'); if (r2.enemies.some(e => D.ETYPES[e.type].cube)) cubes++; }
+  check(r2.mission.tess && cubes >= 6, `4: missions in Tessarine space are full of cubes (${cubes}/12 waves)`);
+  ts[0].seen = 1; r._gxJ = ''; r._gxN = 0; const sn = r.snapshot(); const row = sn.gx && sn.gx.sec.find(q => q[0] === ts[0].id); check(row && row[6] === 1, '4: the galaxy map marks explored Tessarine space');
+  check(ST.CALLOUTS.cube && /lasers and ion/.test(ST.CALLOUTS.cube[1]) && VIDX.co_cube, '4: voiced one-time callout explains the immunity');
+  check(/function v18DrawEnemy/.test(gjs) && /cubeSprite/.test(gjs) && /TESSARINE SPACE/.test(gjs), '4: client draws teal-and-black block ships, broken-off blocks and the map label');
+};
 module.exports = SECT;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();

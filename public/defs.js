@@ -1,7 +1,7 @@
 // Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 17;
+const VERSION = 18;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
@@ -478,6 +478,19 @@ const V15 = {
     { name: 'The Sylith Expanse', foe: 'the Sylith Hive-Empire', boss: "Empress Vyx'tal", species: 'Sylith (insectoid crystal)', weapon: 'Sun Crusher', wkind: 'sun', N: 30 }],
   G2_HP: 1.5, G2_EN: 1.3, G2_LV: 3, DISC_P: 0.55, SPREAD_P: 0.3, BOSS2_AT: 8
 };
+// v18: the Tessarine Lattice: shimmering teal-and-black cube ships. Rockets, missiles and bombs deflect off their facets: only lasers and ion cannons hurt them.
+//   Big ships are compounds of blocks that break away as they are damaged (some reactivate as cubelets).
+const V18 = {
+  CUBE: 39, CUBEGUARD: 40, CUBEHULK: 41, RACE: 'The Tessarine Lattice', RACE_SHORT: 'Tessarine',
+  BLURB: 'A silent race of living geometry. Their teal-and-black cube ships shrug off rockets, missiles and bombs: only lasers and ion cannons hurt them. Big ones are stacks of blocks that break apart as you cut into them.',
+  BLOCKS: { 39: 1, 40: 5, 41: 13 },   // blocks per ship (the client draws them; the server sheds them as hp drops)
+  FROM_L: 3, SECTOR_P: 0.75, ION_DMG: 7,
+};
+ETYPES.push(
+  { id: 'cubelet', n: 'Tessarine Cubelet', sz: 0, r: 15, hp: 10, spd: 175, want: 360, minL: 99, cr: 3, cube: 1, g: { w: 'las', arc: 0.35, rng: 560, n: 1 } },                // 39
+  { id: 'cubeguard', n: 'Tessarine Lattice Guard', sz: 1, r: 34, hp: 40, spd: 115, want: 470, minL: 99, cr: 8, cube: 1, g: { w: 'las', arc: 0.7, rng: 660, n: 2 } },          // 40
+  { id: 'cubehulk', n: 'Tessarine Monolith', sz: 2, r: 74, hp: 170, spd: 60, want: 560, minL: 99, cr: 22, cube: 1, g: { w: 'las', arc: 1.2, rng: 760, n: 4 } }          // 41
+);
 // v17: three map levels (galaxy -> sector -> star system). Suns, planets with their own orbit/spin/tilt, fleets that move every turn.
 const V17 = {
   SYS_KINDS: ['haven', 'planet', 'sun', 'mine', 'belt', 'outpost', 'secret', 'source'],          // these locations are solar systems
@@ -515,7 +528,7 @@ ETYPES.forEach(T => {
 });
 const TREE_SHAPE = [5, 4, 3, 3, 3];
 
-const out = { V13, V15, V17, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
+const out = { V13, V15, V17, V18, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
   PU_DBL, GUN5, portUps, GEO, secIdx, FX, fxText, ABIL, INNATE, TREES, pyrAllowed, treeStats, infCap, BOT_PORTS, BOT_PATH, DIFFS, MTYPES, WEAP, ETYPES, PLANET_A, PLANET_B, PLANET_C, PLANET_K };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.DEFS = out;
 })(this);

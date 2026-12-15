@@ -110,9 +110,10 @@ const CALLOUTS = {
   pearl: ['ophelia', 'Pearl shields! Lasers just bounce off that shine. Only bombs, missiles and ion cannons crack them. I did put this in my report.'],
   bite: ['finn', 'Those black chunks on the hull? Bite marks. Something is eating our ship. Shoot the biters off; I patch the holes once the hull is above seventy percent.'],
   potato: ['finn', 'A space potato has latched onto the hull and is chewing. Shoot it off, it lets go after a good thumping. Yes, I said that sentence out loud.'],
+  cube: ['ember', 'Cube ships! The Tessarine Lattice. Rockets, missiles and bombs just bounce off those facets, so lasers and ion cannons only. Yes, Boomer, that includes your favourite toys.'],
   tongue: ['boomer', 'Tongue grapple! A creature has its tongue on us and is reeling us in. Shoot the creature or the tongue to cut free, mate.'],
 };
-const CALLOUT_TOAST = { pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
+const CALLOUT_TOAST = { cube: 'Tessarine cubes: rockets, missiles and bombs deflect. Lasers and ion cannons only.', pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
 // v8: the pilot explains each hazard zone only the first time a run meets it
 const ZONE_LINES = {
   rad: 'Heads up! That green haze is a radioactive cloud. It burns the hull for as long as we sit in it. Cross it fast, or go around.',
