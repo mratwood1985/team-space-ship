@@ -92,8 +92,8 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
     check(/IONIC STORM/.test(gjs) && /ionFlash/.test(gjs), '8: red flashes + wave bands on the client, +50% shown on mission card');
     const w = new Room('IW', false); w.startMission(Object.assign({}, w.options[1], { type: 'pirates', level: 6, diff: 1, ion: 1, rmul: 1.5, wormAt: -1, invAt: -1 })); w.enemies = []; w.endMission(true); check(w.result.bonus === Math.round(45 * 1.5), '8: +0.5x reward (' + w.result.bonus + ')'); }
   // 9. sun missions
-  { let r = null; for (let att = 0; att < 6; att++) { r = room({ type: 'pirates', level: 6, sun: 1, flT: 0, rmul: 1.75 }); if (r.phase === 'mission') { r.noAutoExt = 1; inv(r); r.ship.hm = r.ship.hull = 2000; r.ship.inv = 0; let l = 0; for (let i = 0; i < 30 * 14 && !l && r.phase === 'mission'; i++) { r.step(); if (r.ship.fire > 0) l = 1; } if (l) break; } }   // (v15: a few option types end at once once the enemies are removed: retry)
-    inv(r); r.noAutoExt = 1; r.ship.hm = r.ship.hull = 2000; r.ship.inv = 0; let lit = 0; for (let i = 0; i < 30 * 40 && !lit; i++) { r.step(); if (r.ship.fire > 0) lit = 1; }
+  { const r = room({ type: 'pirates', level: 6, sun: 1, flT: 0, rmul: 1.75 }); inv(r);
+    r.noAutoExt = 1; r.ship.hm = r.ship.hull = 2000; r.ship.inv = 0; let lit = 0; for (let i = 0; i < 30 * 60 && !lit && r.phase === 'mission'; i++) { r.ship.x = 0; r.ship.y = 0; r.ship.vx = 0; r.ship.vy = 0; r.step(); if (r.ship.fire > 0) lit = 1; }   // ship parked at the centre so the flare wave always sweeps over it
     check(lit, '9: a solar flare wave sets the ship on fire'); const h0 = r.ship.hull; let hm9 = h0; r.ship.en = 5; for (let i = 0; i < 30; i++) { r.step(); hm9 = Math.min(hm9, r.ship.hull); } check(hm9 < h0 && r.ship.fire > 0, '9: fire burns the hull over time');
     r.ship.en = 5; check(r.extinguish(2) === false && r.ship.fire > 0, '9: not enough engineer power -> the fire cannot be put out');
     r.ship.en = 80; check(r.extinguish(2) === true && r.ship.fire === 0 && r.ship.en === 80 - V.EXT_COST, '9: the Repair crew puts it out by spending ' + V.EXT_COST + ' energy');
