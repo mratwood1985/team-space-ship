@@ -9,7 +9,7 @@ let ok = true; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   const man = JSON.parse(require('child_process').execSync('node ' + path.join(__dirname, '../tools/voice-manifest.js')).toString()), dir = path.join(__dirname, '../public/voice');
   const miss = man.filter(c => !fs.existsSync(path.join(dir, c.id + '.mp3'))); const total = fs.readdirSync(dir).reduce((a, f) => a + fs.statSync(path.join(dir, f)).size, 0);
   check(!miss.length, `${man.length} voiced lines, all clips present` + (miss.length ? ' (missing ' + miss.slice(0, 5).map(m => m.id) + ')' : ''));
-  check(total < 1.9e6, `clips total ${(total / 1024).toFixed(0)} KB (< 1.9 MB; v9 added variants)`);
+  check(total < 4.5e6, `clips total ${(total / 1024).toFixed(0)} KB (< 4.5 MB; v18 voices every cutscene line + more character lines, lazy-loaded)`);
   const slug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   check(['half', 'low'].every(k => ST.FINN_VAR[k].length >= 3 && ST.FINN_VAR[k].every((_, i) => fs.existsSync(path.join(dir, 'finn_' + k + '_' + i + '.mp3')))) && ST.CARE_VAR.every((_, i) => fs.existsSync(path.join(dir, 'cat_care_' + i + '.mp3'))) && fs.existsSync(path.join(dir, 'mort_thr.mp3')) && !D.PORT_NAMES.some(n => fs.existsSync(path.join(dir, 'finn_' + slug(n) + '.mp3'))), 'v9: Finn hull 50% / critical calls have 3-4 voiced variants each, care package 3, throttle tip voiced; v8: Finn keeps only the hull calls (no spoken "port destroyed" clips any more)');
   check(['rad', 'cold', 'well'].every(k => fs.existsSync(path.join(dir, 'pz_' + k + '.mp3'))) && ST.INTRO.every((_, i) => fs.existsSync(path.join(dir, ST.csId('intro', 'i', i) + '.mp3'))), 'v8: the pilot hazard briefings and the arrival cutscene lines are voiced');
@@ -36,6 +36,6 @@ let ok = true; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
   check(a.reqs.some(f => /^finn_/.test(f)) && a.reqs.some(f => /^vt\d/.test(f)), 'clips were lazy-loaded on demand (' + [...new Set(a.reqs)].slice(0, 6).join(', ') + ')');
   check(a.r.plays >= 2, `${a.r.plays} clip plays through WebAudio`); check(a.r.speaks.length === 0, 'speechSynthesis not used when clips are available');
   const f = await run(true);
-  check(f.r.plays === 0 && f.r.speaks.length >= 1 && f.r.speaks.every(s => s[1] === 1 && s[2] === 1), `clips blocked -> speechSynthesis fallback (${f.r.speaks.length} utterances, pitch 1, rate 1)`);
+  check(f.r.plays === 0 && f.r.speaks.length >= 1 && f.r.speaks.every(s => s[1] > 0 && s[1] <= 2 && s[2] >= 0.8 && s[2] <= 1.3), `clips blocked -> speechSynthesis fallback (${f.r.speaks.length} utterances, per-character pitch/rate ${f.r.speaks.map(s => s[1] + '/' + s[2]).join(' ')})`);
   await b.close(); console.log(ok ? 'VOICE TESTS PASSED' : 'VOICE TESTS FAILED'); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

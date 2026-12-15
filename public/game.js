@@ -1107,7 +1107,7 @@ function frame(now) {
   cur = interp(); stepParts(dt); v7Frame(dt, cur); v8Frame(dt, cur); v13Frame(dt); v15Frame(dt);
   for (const [id, b] of bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) bolts.delete(id); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) floaters.splice(i, 1); }
-  if (bannerT > 0) { bannerT -= dt; $('banner').style.opacity = min(1, bannerT * 2); } else $('banner').style.opacity = 0;
+  if (bannerT > 0) { bannerT -= dt; const bn = $('banner'); bn.style.opacity = min(1, bannerT * 2); bn.style.visibility = ''; } else if (bannerT > -9) { bannerT = -9; const bn = $('banner'); bn.style.opacity = 0; bn.style.visibility = 'hidden'; for (let i = 0; i < 12; i++) bn.classList.remove('v14in' + i); }   // v18: the entrance animation can no longer pin the banner on screen
   // v16: on the star-map screen the world behind the panel is only scenery: repaint it (and the galaxy map) at ~30 fps
   if (mapOpen()) { if (now - lastDrawT < 31) { mgFrame(dt); return; } galDraw(); }
   lastDrawT = now; draw(min(0.05, (now - lastDrawW) / 1000), now / 1000); lastDrawW = now; mgFrame(dt);
@@ -1417,8 +1417,9 @@ function dlgShow() {
   el.innerHTML = faceHtml(Object.assign({ id: l[0] }, w), 84) + `<div style="flex:1;min-width:0"><div class="ch">${dlg.head} · ${dlg.i + 1}/${dlg.q.length}</div><div class="dn">${w.name}</div><div class="dt">${l[1]}</div><div class="dh"><span>click: next · Esc: skip · the game keeps running</span><button id="dskip">Skip ▶▶</button></div></div>`;
   $('dskip').onclick = e => { e.stopPropagation(); dlgEnd(); };
   dlg.t = 0; dlg.dur = Math.max(3.6, l[1].length * 0.055); avWith('ev:dlg', () => { tone(1500, 0.05, 'square', 0.03); tone(1100, 0.06, 'square', 0.03, null, null, 0.07); })
-  vStopDlg(); const vid = dlg.ids && dlg.ids[dlg.i];   // v8: short lines are voiced (the panel waits for the clip to finish); long ones stay text-only
-  if (vid && l[1].length <= ST.VOICE_MAX) { const i0 = dlg.i; vPlay(vid, l[1], l[0], 1, { dlg: 1, done: d => { if (dlg.on && dlg.i === i0) dlg.dur = Math.max(dlg.dur, d + 0.9); } }); }
+  vStopDlg(); const vid = dlg.ids && dlg.ids[dlg.i];   // v18: every cutscene line is voiced (the panel waits for the clip); the next clip is prefetched
+  if (dlg.ids && dlg.ids[dlg.i + 1]) vLoad(dlg.ids[dlg.i + 1]);
+  if (vid) { const i0 = dlg.i; vPlay(vid, l[1], l[0], 1, { dlg: 1, done: d => { if (dlg.on && dlg.i === i0) dlg.dur = Math.max(dlg.dur, d + 0.9); } }); }
 }
 function dlgStart(lines, head, ids) { if (!lines || !lines.length || dlg.on) return; dlg.ids = ids || null; dlg.q = lines; dlg.i = 0; dlg.on = 1; dlg.head = head; dlgShow(); }
 function dlgNext() { dlg.i++; if (dlg.i >= dlg.q.length) dlgEnd(); else dlgShow(); }
@@ -1462,7 +1463,11 @@ SFX.stun = function () { if (!gate('stun', 120)) return; tone(1400, 0.3, 'sawtoo
 SFX.ionf = function () { if (!gate('ionf', 120)) return; tone(300, 0.35, 'sawtooth', 0.09, 1400); tone(1900, 0.18, 'sine', 0.04, 500); };
 // ----- v8 voices: prerecorded neural TTS clips (public/voice/*.mp3, edge-tts, ~1.1 MB in total), lazy-loaded and played through WebAudio so they follow the game volume/mute.
 // Lines without a clip (or if a clip fails to load) fall back to speechSynthesis with the most natural installed voice (Natural/Neural/Online/Google), pitch 1, rate 1.
-const VOICE = { buf: {}, loading: {}, bad: {}, cur: null, pri: 0, pre: 0 };
+const VOICE = { buf: {}, loading: {}, bad: {}, cur: null, pri: 0, pre: 0, played: 0, synth: 0, dropped: 0 };
+// v18: voices on/off + volume in the Esc menu (default on, remembered on this device)
+const VSET = (() => { let o = { on: true, vol: 1 }; try { const j = JSON.parse(localStorage.getItem('sbVoices') || 'null'); if (j) o = { on: j.on !== false, vol: clamp(+j.vol || 0, 0, 1) }; } catch (e) { } return o; })();
+function vSet(on, vol) { VSET.on = !!on; VSET.vol = clamp(vol, 0, 1); try { localStorage.setItem('sbVoices', JSON.stringify(VSET)); } catch (e) { } if (A.voice) A.voice.gain.value = 1.25 * VSET.vol; if (!VSET.on) { if (VOICE.cur) { try { VOICE.cur.stop(); } catch (e) { } VOICE.cur = null; VOICE.pri = 0; } if (window.speechSynthesis) speechSynthesis.cancel(); } }
+document.addEventListener('input', e => { if (e.target && e.target.id === 'mvvol') vSet(VSET.on, e.target.value / 100); });
 const vSlug = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 function vLoad(id) {
   if (VOICE.buf[id]) return Promise.resolve(VOICE.buf[id]); if (VOICE.bad[id] || !A.ctx) return Promise.resolve(null); if (VOICE.loading[id]) return VOICE.loading[id];
@@ -1482,20 +1487,21 @@ function pickVoice(who) {
   return voicePick[g] = vs.slice().sort((a, b) => sc(b) - sc(a))[0] || null;
 }
 if (window.speechSynthesis) { try { speechSynthesis.onvoiceschanged = () => { voicePick = {}; }; } catch (e) { } }
+const VPROF = { def: [1, 1.05], szarkath: [0.1, 0.82], skids: [1.2, 1.15], boomer: [0.85, 1.08], finn: [1, 1.05], mort: [0.85, 1.0], ophelia: [1.1, 1.05], ember: [0.9, 1.12], tavi: [1.15, 1.05], ishkara: [1, 0.95], kraal: [0.6, 0.95], durmok: [0.6, 0.9], grakk: [0.45, 0.9], sskarra: [0.75, 0.95], lt: [0.7, 1], cmd: [0.9, 1] };   // [pitch, rate] when a line has no prerecorded clip (Szarkath: as deep and slow as speech synthesis goes)
 function vSpeak(text, who) {
   if (!window.speechSynthesis) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = pickVoice(who); if (v) { u.voice = v; u.lang = v.lang; } u.pitch = 1; u.rate = 1; u.volume = 0.95; setTimeout(() => speechSynthesis.speak(u), 100); } catch (e) { }
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = pickVoice(who), P = VPROF[who] || VPROF.def; if (v) { u.voice = v; u.lang = v.lang; } u.pitch = P[0]; u.rate = P[1]; u.volume = 0.95 * VSET.vol; VOICE.synth++; setTimeout(() => speechSynthesis.speak(u), 100); } catch (e) { }
 }
 function vStopDlg() { if (VOICE.cur && VOICE.cur.__dlg) { try { VOICE.cur.stop(); } catch (e) { } VOICE.cur = null; VOICE.pri = 0; } }
 function vPlay(id, text, who, pri, opt) {   // pri 1 = comm line, 2 = urgent callout: a lower priority never cuts a playing higher one
-  if (A.muted || window.__noVoice) return; const t0 = performance.now();
+  if (A.muted || window.__noVoice || !VSET.on) return; const t0 = performance.now();
   if (VOICE.cur && VOICE.pri > pri) return;
   vLoad(id).then(buf => {
-    if (A.muted || performance.now() - t0 > 3500) return; if (VOICE.cur && VOICE.pri > pri) return;
-    if (!buf || !A.ctx) { if (!opt) vSpeak(text, who); return; }   // cutscene lines never fall back to the robot voice
+    if (A.muted || !VSET.on || performance.now() - t0 > (opt && opt.dlg ? 9000 : 6000)) { VOICE.dropped++; return; } if (VOICE.cur && VOICE.pri > pri) { VOICE.dropped++; return; }
+    if (!buf || !A.ctx) { vSpeak(text, who); return; }   // v18: every line gets a voice: no clip -> speech synthesis with the character's pitch/rate
     if (A.ctx.state === 'suspended') A.ctx.resume();
     if (VOICE.cur) { try { VOICE.cur.stop(); } catch (e) { } }
-    if (!A.voice) { A.voice = A.ctx.createGain(); A.voice.gain.value = 1.25; A.voice.connect(A.master); }
+    if (!A.voice) { A.voice = A.ctx.createGain(); A.voice.gain.value = 1.25 * VSET.vol; A.voice.connect(A.master); } VOICE.played++;
     const src = A.ctx.createBufferSource(); src.buffer = buf; src.connect(A.voice); src.__dlg = opt && opt.dlg; if (opt && opt.done) opt.done(buf.duration); VOICE.cur = src; VOICE.pri = pri; src.onended = () => { if (VOICE.cur === src) { VOICE.cur = null; VOICE.pri = 0; } };
     src.start(A.ctx.currentTime + 0.05);
   });
@@ -1592,6 +1598,8 @@ function menuRender() {
     <button data-m="help">? Controls &amp; help (H)</button>
     <button data-m="mute">${A.muted ? '🔇 Sound: off' : '🔊 Sound: on'}</button>
     <button data-m="music">${A.music ? '♪ Music: on' : '♪ Music: off'}</button>
+    <button data-m="voices" id="mvoices">${VSET.on ? '🗣 Voices: on' : '🤐 Voices: off'}</button>
+    <div class="small" style="display:flex;align-items:center;gap:8px;justify-content:center">Voice volume <input id="mvvol" type="range" min="0" max="100" value="${round(VSET.vol * 100)}" style="width:140px"></div>
     <button data-m="leave">⏏ Leave to the title screen</button>
     <div class="small">The game keeps running while this menu is open.<br>Restart resets the campaign, ports, upgrades and credits for everyone on this ${priv ? 'ship' : 'public ship'} and returns to the character lobby.${solo ? '' : ' With other players aboard it starts a vote: a majority of Yes votes restarts.'}</div></div>`;
 }
@@ -1603,6 +1611,7 @@ $('menu').addEventListener('click', e => {
   else if (m === 'help') { menuClose(); showCard(); }
   else if (m === 'mute') { setMute(!A.muted); menuRender(); }
   else if (m === 'music') { setMusic(!A.music); menuRender(); }
+  else if (m === 'voices') { vSet(!VSET.on, VSET.vol); menuRender(); if (VSET.on) vPlay('mort_thr', ST.THR_TIP, 'mort', 1); }
   else if (m === 'leave') location.reload();
 });
 $('b-menu').onclick = () => menuToggle();
@@ -2159,7 +2168,7 @@ function vxAccent(vo, x, y, r, T, col, alpha = 0.55) {
 (function () { const st = document.createElement('style'); const frames = [
   'opacity:0;transform:translateX(30px)', 'opacity:0;transform:translateY(-18px)', 'opacity:0;transform:scale(.6)', 'opacity:0;transform:scale(1.4)', 'opacity:0;transform:rotate(-6deg) translateX(20px)', 'opacity:0;filter:blur(6px)',
   'opacity:0;transform:skewX(-20deg)', 'opacity:0;transform:translateY(22px)', 'opacity:0;letter-spacing:.5em', 'opacity:0;transform:scaleY(.1)', 'opacity:0;transform:scaleX(.1)', 'opacity:0;transform:perspective(400px) rotateX(70deg)'];
-  st.textContent = frames.map((f, i) => `@keyframes v14in${i}{from{${f}}to{opacity:1}} .v14in${i}{animation:v14in${i} ${(0.22 + (i % 4) * 0.08).toFixed(2)}s ${['ease-out', 'cubic-bezier(.2,1.6,.4,1)', 'ease-in-out', 'steps(4)'][i % 4]} both}`).join('\n');
+  st.textContent = frames.map((f, i) => `@keyframes v14in${i}{from{${f}}to{opacity:1}} .v14in${i}{animation:v14in${i} ${(0.22 + (i % 4) * 0.08).toFixed(2)}s ${['ease-out', 'cubic-bezier(.2,1.6,.4,1)', 'ease-in-out', 'steps(4)'][i % 4]} backwards}`).join('\n');
   document.head.appendChild(st); })();
 function vxUi(el, key) { if (!el) return; const v = vxPick(key).v; for (let i = 0; i < 12; i++) el.classList.remove('v14in' + i); void el.offsetWidth; el.classList.add('v14in' + v); }
 // ---------- v14 music: 12 new procedural tracks + per-mission themes, shuffled with crossfades ----------
@@ -2667,6 +2676,6 @@ ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline inse
 ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
 ASPR.aw = () => playerSprite(2);
 
-window.TSS = { get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
+window.TSS = { v18: { VOICE, VSET, vSet, get dlg() { return dlg; } }, get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

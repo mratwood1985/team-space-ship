@@ -13,7 +13,7 @@ for (const k of ['open', 'p2', 'p3', 'kill']) L.push({ id: 'vb_' + k, who: 'szar
 const dots = t => t.replace(/\.\.\./g, '... ');
 for (const who of ['kraal', 'durmok', 'grakk', 'sskarra']) { L.push({ id: 'ci_' + who, who, text: S.CMD_INTRO[S.CMD_INTRO_BY[who]] }); L.push({ id: 'cd_' + who, who, text: dots(S.CMD_DEATH[S.CMD_DEATH_BY[who]]) }); }
 S.CMD_INTRO.forEach((t, i) => L.push({ id: 'ci_lt' + i, who: 'lt', text: t })); S.CMD_DEATH.forEach((t, i) => L.push({ id: 'cd_lt' + i, who: 'lt', text: dots(t) }));
-for (const [id, who, text] of S.csLines()) if (text.length <= S.VOICE_MAX) L.push({ id, who, text: dots(text) });   // short cutscene lines only
+for (const [id, who, text] of S.csLines()) L.push({ id, who, text: dots(text) });   // v18: every cutscene line (long ones too)
 S.CAT_COMMS.forEach((c, i) => L.push({ id: 'cat' + i, who: c[0], text: c[1] }));
 S.CARE_VAR.forEach((t, i) => L.push({ id: 'cat_care_' + i, who: 'tavi', text: t }));
 console.log(JSON.stringify(L));

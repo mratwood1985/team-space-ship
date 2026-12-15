@@ -26,6 +26,7 @@ V = {  # who: (voice, rate, pitch, ffmpeg filter chain). v9: the six player char
 }
 async def one(sem, c):
     vo, rate, pitch, flt = V[c['who']]; mp3 = os.path.join(OUT, c['id'] + '.mp3'); raw = '/tmp/_v_' + c['id'] + '.mp3'
+    if os.path.exists(mp3) and not os.environ.get('FORCE'): return   # v18: only new clips are generated
     async with sem:
         for t in range(4):
             try:
