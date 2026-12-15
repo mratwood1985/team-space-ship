@@ -149,9 +149,10 @@ module.exports = function install(Room, H) {
         else if (nb.length && random() < 0.6) { const k = nb.filter(q => q.st === 'kingdom'); if (k.length) { const t = pick(k); f.at = t.id; t.neu = 0; } }
       } else {
         const tgt = nb.filter(q => q.st === 'kingdom' && q.kind !== 'secret' && q.id !== G.at);
-        if (tgt.length && random() < 0.35) { const t = pick(tgt), def = 1 + fleetsAt(t.id).filter(q => q.s === 'k').reduce((a, q) => a + q.str, 0);
+        if (tgt.length && random() < 0.45) { const t = pick(tgt), def = 1 + fleetsAt(t.id).filter(q => q.s === 'k').reduce((a, q) => a + q.str, 0);
           if (f.str * rnd(0.6, 1.4) > def * rnd(0.6, 1.4)) { t.st = 'free'; t.neu = 0; f.at = t.id; for (const k of fleetsAt(t.id).filter(q => q.s === 'k')) { k.str -= 2; G.kLost += 2; } if (t.sys) t.sys.pl.forEach(p => p.st = 'free'); if (see(t.id)) { this.ev('liberate', t.id, t.name); this.galLog('Resistance squadron freed ' + t.name); } }
           else { f.str -= 1; G.rLost++; } }
+        else if (nb.length && random() < 0.4) { const fr = nb.filter(q => q.st === 'free' || q.kind === 'haven'); if (fr.length) f.at = pick(fr).id; }   // regroup / patrol friendly space
       }
     }
     for (const f of G.fl) if (f.str <= 0 && f.s === 'k') f.dead = 1;

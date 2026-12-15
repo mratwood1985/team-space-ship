@@ -30,9 +30,9 @@ const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1
     const jo = r.options.find(o => !o.local && o.node != null && o.node !== G.at && G.nodes[o.node].st !== 'destroyed' && o.type !== 'fleet' && o.type !== 'cannonbase'); const from = G.nodes[G.at];
     win(r, jo); const w = L.find(e => e[0] === 'warp'); check(G.at === jo.node && w && w[1] === (from.sec !== G.nodes[G.at].sec ? 2 : 1), `2: travelling is a warp jump (${w && (w[1] === 2 ? 'hyperjump to another sector' : 'sector jump')})`); }
   // ---- 3. living war + fog ----
-  { const r = mk(), G = r.gal, L = tap(r); const k0 = G.kLost + G.rLost, st0 = G.nodes.map(n => n.st + n.inf).join(); let moved = 0; const pos0 = G.fl.map(f => f.at).join();
-    for (let i = 0; i < 12; i++) r.galTurn(); moved = pos0 !== G.fl.map(f => f.at).join();
-    check(moved && (G.kLost + G.rLost > k0 || G.nodes.map(n => n.st + n.inf).join() !== st0), `3: fleets move and fight every turn on their own (Kingdom losses ${G.kLost}, Resistance losses ${G.rLost})`);
+  { const r = mk(), G = r.gal, L = tap(r); const k0 = G.kLost + G.rLost, st0 = G.nodes.map(n => n.st + n.inf).join(); let moved = 0; const pos0 = G.fl.map(f => f.at).join(), nf0 = G.fl.length, sum0 = G.fl.reduce((a, f) => a + f.str, 0);
+    for (let i = 0; i < 16; i++) r.galTurn(); moved = pos0 !== G.fl.map(f => f.at).join();
+    check(moved && (G.kLost + G.rLost > k0 || G.nodes.map(n => n.st + n.inf).join() !== st0 || G.fl.length !== nf0 || G.fl.reduce((a, f) => a + f.str, 0) !== sum0), `3: fleets move and fight every turn on their own (Kingdom losses ${G.kLost}, Resistance losses ${G.rLost})`);
     const s = r.snapshot(), unk = s.gx.n.filter(n => n[2] === 'unk'), far = G.nodes.filter(n => !n.seen && n.id !== G.base && n.id !== G.src);
     check(unk.length >= 5 && unk.every(n => n[1] === '?' && n[5] === 'unk') && far.length === unk.length - 0, `3: ${unk.length} unexplored locations sent dark (no name/kind/state)`);
     const seenFar = G.nodes.find(n => n.seen && !G.live.has(n.id)); if (seenFar) { seenFar.st = seenFar.st === 'free' ? 'kingdom' : 'free'; r._gyJ = ''; r._gxN = 0; const s2 = r.snapshot(); const row = s2.gx.n.find(q => q[0] === seenFar.id); check(row && row[5] === seenFar.k.st && row[5] !== seenFar.st && row[10] === 1, '3: a location out of sensor range shows its LAST-KNOWN state, not the truth'); seenFar.st = seenFar.k.st; }

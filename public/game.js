@@ -793,8 +793,9 @@ function renderMap(s) {
   const hum = s.crew.filter(c => !c[1]).length;
   $('mapsub').innerHTML = `Campaign: ${s.md} main missions cleared · ${MK_NAMES[s.mk]} · ${s.co} ◆ Morph Metal<br>One vote each · <b class="y">a tie goes to the pilot's pick</b>${s.crew[0][1] ? ' (the pilot is a bot: the crew tiebreak decides)' : ''} · ${hum} player${hum === 1 ? '' : 's'} aboard. No timer: launches once every player has voted.`;
   const key = s.opts.map(o => o.id).join() + '|' + JSON.stringify(s.votes) + s.my;
-  galSetup(); galTip(); if (renderMap.key === key) return; renderMap.key = key;
-  $('mcards').innerHTML = s.opts.map((o, i) => { const v = s.votes[o.id] || 0, M = MTYPES[o.type]; return `<div class="mc ${o.kind} ${s.my === o.id ? 'voted' : ''}" data-id="${o.id}"><canvas width="240" height="120" data-pl="${i}"></canvas><span class="${o.kind === 'main' ? 'y' : 'small'}">${o.kind === 'main' ? '★ MAIN MISSION' : '◇ SIDE MISSION'}</span> · <span class="d${o.diff}">${DIFFS[o.diff].n}</span> · Lv ${o.level}<b>${o.title ? (o.ch ? 'Ch.' + o.ch + ' · ' : '') + o.title + ' — ' : ''}${o.planet.name}</b><span class="c">${M.n}</span><br><span class="small">${M.d}${o.mod && o.mod !== 'none' ? ' · ' + (MODL[o.mod] || '☄ ' + o.mod) : ''}</span><br><span class="small" style="color:${o.level > EFIRE_WEAK_LV ? '#f99' : '#9cf'}">${o.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '% (levels 1–' + EFIRE_WEAK_LV + ')'}</span><br><span class="small">Reward ×${DIFFS[o.diff].m}${o.diff >= 2 || o.kind === 'main' ? ' · +1 ◆ core' : ''}</span>${v13Card(o)}<br><span class="v">${v ? '▮'.repeat(min(v, 12)) + ' ' + v : ''}</span></div>`; }).join('');
+  galSetup(); galTip(); const onMap = mapOps(GAL.gx, s.opts), k2 = key + '|' + [...onMap].join(); if (renderMap.key === k2) return; renderMap.key = k2; PNL.clear();
+  $('mcards').style.display = s.opts.every(o => onMap.has(o.id)) ? 'none' : '';
+  $('mcards').innerHTML = s.opts.map((o, i) => { if (onMap.has(o.id)) return ''; const v = s.votes[o.id] || 0, M = MTYPES[o.type]; return `<div class="mc ${o.kind} ${s.my === o.id ? 'voted' : ''}" data-id="${o.id}"><canvas width="240" height="120" data-pl="${i}"></canvas><span class="${o.kind === 'main' ? 'y' : 'small'}">${o.kind === 'main' ? '★ MAIN MISSION' : '◇ SIDE MISSION'}</span> · <span class="d${o.diff}">${DIFFS[o.diff].n}</span> · Lv ${o.level}<b>${o.title ? (o.ch ? 'Ch.' + o.ch + ' · ' : '') + o.title + ' — ' : ''}${o.planet.name}</b><span class="c">${M.n}</span><br><span class="small">${M.d}${o.mod && o.mod !== 'none' ? ' · ' + (MODL[o.mod] || '☄ ' + o.mod) : ''}</span><br><span class="small" style="color:${o.level > EFIRE_WEAK_LV ? '#f99' : '#9cf'}">${o.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '% (levels 1–' + EFIRE_WEAK_LV + ')'}</span><br><span class="small">Reward ×${DIFFS[o.diff].m}${o.diff >= 2 || o.kind === 'main' ? ' · +1 ◆ core' : ''}</span>${v13Card(o)}<br><span class="v">${v ? '▮'.repeat(min(v, 12)) + ' ' + v : ''}</span></div>`; }).join('');
   $('mcards').querySelectorAll('canvas[data-pl]').forEach(c => mcDraw(c, s.opts[+c.dataset.pl]));
   $('mcards').querySelectorAll('.mc').forEach(d => d.onclick = () => { const op = s.opts.find(q => q.id === d.dataset.id); if (op && op.type === 'fleet') return v13Suicide(op.id); send({ t: 'vote', id: d.dataset.id }); SFX.ui(); });
 }
@@ -2312,116 +2313,280 @@ const famOfKind = k => k === 2 || k === 7 ? 'yel' : k === 1 || k === 5 ? 'red' :
 const LKS = {}; function vLock(f, t) { if (!f) return null; const q = round((t || 0) * 20), k = f + q; return LKS[k] || (LKS[k] = { f, t: q / 20 }); }
 const GRN = new Map(); function grnSet(pv, t) { const q = round(t * 20), k = (pv | 0) * 32 + q; let r = GRN.get(k); if (!r) { const tt = q / 20; r = { G: famCol('grn', pv, 0.5, tt), GL: famCol('grn', pv, 0.75, tt), C: tt > 0.75 ? '#f4fff0' : famCol('grn', pv, 0.62 + 0.3 * tt, tt), L: vLock('grn', tt), t: tt }; GRN.set(k, r); } return r; }
 function vcolLock(c, pal) { const L = VX.lock, k = c + '|' + pal + '|' + L.f + L.t; let r = VX.col.get(k); if (r) return r; const l0 = lightOf(c); r = l0 > 0.93 && !(L.f === 'grn' && L.t < 0.6) ? c : famCol(L.f, pal || 0, l0, L.t); VX.col.set(k, r); return r; }
-// ---- galaxy map ----
-const GAL = { gx: null, hover: -1, t: 0, nodes: [], cv: null, R: 1 };
-const KIND_ICON = { haven: '★', planet: '●', station: '◎', convoy: '⇄', sector: '⬡', nebula: '☁', sun: '☀', mine: '⛏', belt: '∴', outpost: '▲', secret: '☠', source: '♛' };
-const KIND_COL = { haven: '#7dffa0', planet: '#8fc4ff', station: '#c8d4e0', convoy: '#ffd890', sector: '#9aa8c0', nebula: '#c890ff', sun: '#ffd24a', mine: '#d0a070', belt: '#b0a090', outpost: '#ff8a6a', secret: '#ff3a3a', source: '#ff4adf' };
-function galSetup() {
-  if (GAL.cv) return; const c = document.createElement('canvas'); c.id = 'galaxy'; c.width = 1000; c.height = 620; c.style.cssText = 'width:100%;max-width:1000px;display:block;margin:8px auto 0;border:1px solid #5a3a20;border-radius:10px;background:#04030a;cursor:pointer';
-  const tip = document.createElement('div'); tip.id = 'galtip'; tip.className = 'small'; tip.style.cssText = 'text-align:center;min-height:2.6em;color:#ffe9a0;margin-top:4px';
-  const bar = document.createElement('div'); bar.id = 'galbar'; bar.style.cssText = 'display:flex;justify-content:center;gap:8px;margin-top:8px';
-  bar.innerHTML = '<button id="galz" class="btn" style="font-size:12px;padding:4px 12px;cursor:pointer;background:#1a1208;color:#ffe9a0;border:1px solid #fa4;border-radius:7px"></button>';
-  const sub = $('mapsub'); sub.parentNode.insertBefore(bar, sub.nextSibling); bar.parentNode.insertBefore(c, bar.nextSibling); c.parentNode.insertBefore(tip, c.nextSibling); GAL.cv = c; c.style.marginTop = '6px';
-  $('galz').onclick = () => { galZoom(GV.mode === 'near' ? 'all' : 'near'); SFX.ui(); }; galZoomLabel();
-  const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };   // canvas units; nodes are hit-tested in their on-screen (zoomed) positions
-  const hit = ev => { const [x, y] = pos(ev); let best = -1, bd = (30 * max(1, GV.k)) ** 2; for (const n of GAL.vn) { const d = (n[3] - x) ** 2 + (n[4] - y) ** 2; if (d < bd) { bd = d; best = n[0]; } } return best; };
-  c.onmousemove = ev => { GAL.hover = hit(ev); galTip(); };
-  c.onclick = ev => { const id = hit(ev), s = lastSnap; if (id < 0 || !s || !s.opts) return; const op = s.opts.find(o => o.node === id && o.type !== 'fleet') || s.opts.find(o => o.node === id); if (!op) { toast('🚫 Out of range: you can only travel to locations adjacent to you (or confront the Source with the jump intel)', '#f99'); return; }
-    if (op.type === 'fleet' && op.suicide && !op.allied) return v13Suicide(op.id); send({ t: 'vote', id: op.id }); SFX.ui(); };
-}
-function galTip() {
-  const g = GAL.gx, s = lastSnap; if (!g || !$('galtip')) return; const n = GAL.nodes.find(q => q[0] === GAL.hover);
-  if (!n) { $('galtip').innerHTML = `<b>${esc9(g.gn)}</b> · the Resistance vs ${esc9(g.foe)} · ${g.ds ? '<span style="color:#f66">' + g.ds + ' worlds destroyed</span> · ' : ''}hover a location, click an adjacent one to vote`; return; }
-  const op = s && s.opts && (s.opts.find(o => o.node === n[0] && o.type !== 'fleet') || s.opts.find(o => o.node === n[0])), st = { free: '<span style="color:#7ff">LIBERATED</span>', kingdom: '<span style="color:#f77">Kingdom-held</span>', destroyed: '<span style="color:#999">DESTROYED</span>', razed: '<span style="color:#aaa">razed</span>' }[n[5]] || n[5];
-  $('galtip').innerHTML = `<b style="color:${KIND_COL[n[2]]}">${KIND_ICON[n[2]] || '●'} ${esc9(n[1])}</b> · ${D.V15.KINDS[n[2]] || n[2]} · ${st} · threat <span class="d${n[8]}">${DIFFS[n[8]].n}</span>${n[6] & 1 ? ' · <b style="color:#fa4">⚠ under counter-attack</b>' : ''}${n[6] & 2 ? ` · <b style="color:#f6d">🌀 infested by the Space ${esc9((s.x13 && s.x13.races && s.x13.races[n[7]] && s.x13.races[n[7]][0]) || 'creatures')}</b>` : ''}<br>` +
-    (n[0] === g.at ? '<b style="color:#7ff">▲ YOU ARE HERE</b>' : op ? `<b class="y">${esc9(op.title || MTYPES[op.type].n)}</b> · Lv ${op.level} · ${MTYPES[op.type] ? MTYPES[op.type].n : op.type} · click to vote` : '<span style="color:#888">not adjacent: out of range</span>');
-}
-// v16: the galaxy map is drawn as a cached static layer (background, lanes, nodes, labels, legend: rebuilt only when the map data,
-// options, votes, hover or size change) plus a light animated layer (marching lanes, pulses, orbiting spores) at ~20 fps.
-// Backing store follows devicePixelRatio (cap 1.5) at the canvas' real display size, so it stays crisp and never stretches.
-const GALS = { st: null, key: '', last: 0, bw: 0, bh: 0 };
-// v16: zoom. Default = CLOSE view framed on the crew's location + its neighbours (the next ring peeks in at the edges);
-// Z or the button toggles the WHOLE GALAXY view. Smoothly animated; re-centres after travel / wormhole relocation.
-const GV = { mode: 'near', cx: 500, cy: 310, s: 1, tcx: 500, tcy: 310, ts: 1, k: 1, at: -1, g: 0, t: 0, init: 0 };
-GAL.vn = [];
-function galZoomLabel() { const b = $('galz'); if (b) b.innerHTML = GV.mode === 'near' ? '🔭 Whole galaxy <span style="opacity:.7">[Z]</span>' : '🔍 Close view <span style="opacity:.7">[Z]</span>'; }
-function galZoom(m) { GV.mode = m; galTarget(); galZoomLabel(); GALS.last = 0; }
-function galTarget() {
-  const g = GAL.gx; GV.tcx = 500; GV.tcy = 310; GV.ts = 1; if (!g || GV.mode === 'all') return;
-  const N = new Map(GAL.nodes.map(n => [n[0], n])), A = N.get(g.at); if (!A) return;
-  let x0 = A[3], x1 = A[3], y0 = A[4], y1 = A[4]; const inc = n => { if (!n) return; x0 = min(x0, n[3]); x1 = max(x1, n[3]); y0 = min(y0, n[4]); y1 = max(y1, n[4]); };
-  for (const [a, b] of g.e) { if (a === g.at) inc(N.get(b)); else if (b === g.at) inc(N.get(a)); }
-  const s0 = lastSnap; if (s0 && s0.opts) for (const o of s0.opts) if (o.node != null && o.type !== 'fleet') inc(N.get(o.node));   // anything we can vote for stays on screen
-  const w = max(x1 - x0 + 190, 380), h = max(y1 - y0 + 170, 236), sc = clamp(min(1000 / w, 620 / h), 1, 2.4);
-  const hw = 500 / sc, hh = 310 / sc; GV.ts = sc; GV.tcx = clamp((x0 + x1) / 2, hw, 1000 - hw); GV.tcy = clamp((y0 + y1) / 2 + 8, hh, 620 - hh);
-}
-function galView(dt) {   // returns true while the camera is still moving
-  const g = GAL.gx; if (g !== GV.g) { const first = !GV.g; GV.g = g; if (g && g.at !== GV.at) { if (GV.at >= 0) GV.mode = 'near'; GV.at = g.at; galZoomLabel(); } galTarget(); if (first) { GV.cx = GV.tcx; GV.cy = GV.tcy; GV.s = GV.ts; } }
-  const f = 1 - Math.exp(-dt * 7); GV.cx += (GV.tcx - GV.cx) * f; GV.cy += (GV.tcy - GV.cy) * f; GV.s += (GV.ts - GV.s) * f;
-  const moving = abs(GV.tcx - GV.cx) * GV.s > 0.4 || abs(GV.tcy - GV.cy) * GV.s > 0.4 || abs(GV.ts - GV.s) > 0.004; if (!moving) { GV.cx = GV.tcx; GV.cy = GV.tcy; GV.s = GV.ts; }
-  GV.k = 1 + (GV.s - 1) * 0.32;   // nodes/labels grow a little when zoomed in (positions spread fully)
-  GAL.vn = GAL.nodes.map(n => { const q = n.slice(); q[3] = (n[3] - GV.cx) * GV.s + 500; q[4] = (n[4] - GV.cy) * GV.s + 310; return q; });
-  return moving;
-}
-function galPt(id) { const c = GAL.cv, n = GAL.vn.find(q => q[0] === id); if (!c || !n) return null; const r = c.getBoundingClientRect(); return { x: r.left + n[3] * r.width / 1000, y: r.top + n[4] * r.height / 620, vis: n[3] > 0 && n[3] < 1000 && n[4] > 0 && n[4] < 620 }; }
-addEventListener('keydown', e => { if ((e.key === 'z' || e.key === 'Z') && GAL.cv && mapOpen() && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { galZoom(GV.mode === 'near' ? 'all' : 'near'); } });
+// ---- v17 maps: GALAXY (sectors on a slowly turning spiral) -> SECTOR (star systems, nebulas, deep-space sites, jump lines)
+//      -> STAR SYSTEM (sun(s), planets orbiting + spinning, belts/stations/convoys = the missions, info shown on the places).
+// Cheap by design: one map level drawn at a time, static layers cached until the data changes, planets pre-rendered once into
+// small rotation strips (24 frames) and upscaled, shadows/suns/glows are cached sprites, animation at 20-25 fps.
+const GAL = { gx: null, hover: -1, nodes: [], cv: null, vn: [] };
+const KIND_ICON = { haven: '★', planet: '●', station: '◎', convoy: '⇄', sector: '⬡', nebula: '☁', sun: '☀', mine: '⛏', belt: '∴', outpost: '▲', secret: '☠', source: '♛', unk: '?' };
+const KIND_COL = { haven: '#7dffa0', planet: '#8fc4ff', station: '#c8d4e0', convoy: '#ffd890', sector: '#9aa8c0', nebula: '#c890ff', sun: '#ffd24a', mine: '#d0a070', belt: '#b0a090', outpost: '#ff8a6a', secret: '#ff3a3a', source: '#ff4adf', unk: '#556' };
+const CTL_COL = { k: '#ff4a4a', r: '#4ae8ff', n: '#a0a6b8', b: '#e050ff', '?': '#1a1c28' }, CTL_N = { k: 'Kingdom-controlled', r: 'Resistance-controlled', n: 'Neutral territory', b: 'Bug dominion', '?': 'Unexplored' };
+const GV = { mode: 'sys', sec: 0, at: -1, g: null, hit: [], hitS: [], hov: null, warp: null, pend: null, s: 1 };
+const GALS = { st: null, key: '', last: 0 };
+const LVL = ['sys', 'sec', 'gal'], LVL_N = { sys: '☀ System', sec: '✦ Sector', gal: '🌌 Galaxy' };
 function galSize() {
   const c = GAL.cv, cw = c.clientWidth || 1000, d = min(devicePixelRatio || 1, RS_CAP[QUAL.lv] || 1, 1.5), bw = max(200, round(cw * d)), bh = round(bw * 620 / 1000);
   if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; GALS.key = ''; } return [bw / 1000, bh / 620];
 }
-function galStatic(x, g, s, N, opNodes) {
-  x.fillStyle = '#04030a'; x.fillRect(0, 0, 1000, 620); x.globalAlpha = 0.55; x.drawImage(neb, 0, 0, 512, 512 * 620 / 1000, 0, 0, 1000, 620); x.globalAlpha = 1;
-  for (let i = 0; i < 160; i++) { x.fillStyle = i % 9 ? 'rgba(255,255,255,.5)' : '#ffe9c0'; x.fillRect((i * 271) % 1000, (i * 137 + (i % 7) * 31) % 620, i % 13 ? 1 : 2, i % 13 ? 1 : 2); }
-  for (const [a, b] of g.e) { const A = N.get(a), B = N.get(b); if (!A || !B || a === g.at || b === g.at) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed';
-    x.strokeStyle = !live ? 'rgba(120,120,120,.18)' : A[5] === 'free' && B[5] === 'free' ? 'rgba(110,230,255,.4)' : 'rgba(255,120,120,.22)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
-  for (const n of GAL.vn) { const [id, name, kind, nx, ny, st] = n; if (nx < -80 || nx > 1080 || ny < -80 || ny > 700) continue; const op = opNodes.get(id), dead = st === 'destroyed', big = (kind === 'source' ? 22 : kind === 'secret' ? 15 : 11) * GV.k, col = dead ? '#555' : KIND_COL[kind] || '#9cf';
-    if (kind === 'sun' && !dead) x.drawImage(glow('#ffd24a', 40), nx - 40, ny - 40);
-    if (kind === 'nebula' && !dead) x.drawImage(glow('#a060ff', 34), nx - 34, ny - 34);
-    if (kind === 'source') { x.drawImage(glow(g.arc === 'peace' || g.arc === 'peace2' ? '#7fffd0' : '#ff2ad0', 60), nx - 60, ny - 60); }
-    if (dead) { x.strokeStyle = '#777'; x.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const a = k * 1.05 + id; x.beginPath(); x.moveTo(nx + cos(a) * 4, ny + sin(a) * 4); x.lineTo(nx + cos(a) * (10 + (k % 3) * 4), ny + sin(a) * (10 + (k % 3) * 4)); x.stroke(); } }
-    else { const gr = x.createRadialGradient(nx - big * 0.35, ny - big * 0.35, 1, nx, ny, big); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, '#101018'); x.fillStyle = gr; x.beginPath(); x.arc(nx, ny, big, 0, TAU); x.fill(); }
-    x.lineWidth = 2.5; x.strokeStyle = dead ? '#444' : st === 'free' ? '#5ff0ff' : st === 'razed' ? '#888' : '#ff4a4a'; x.beginPath(); x.arc(nx, ny, big + 3, 0, TAU); x.stroke();
-    x.fillStyle = dead ? '#666' : '#fff'; x.font = (kind === 'source' ? 'bold 18px' : 'bold 12px') + ' monospace'; x.textAlign = 'center'; x.fillText(KIND_ICON[kind] || '', nx, ny + (kind === 'source' ? 6 : 4));
-    if (op) { const v = s.votes && s.votes[op.id]; if (v) { x.fillStyle = '#ffd24a'; x.font = 'bold 11px monospace'; x.fillText('✓' + v, nx - big - 10, ny - big); } }
-    if (id === GAL.hover) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(nx, ny, big + 16, 0, TAU); x.stroke(); }
-    x.fillStyle = dead ? '#777' : op ? '#ffe9a0' : st === 'free' ? '#bff' : '#d8c8c8'; x.font = (op || kind === 'source' || kind === 'secret' ? 'bold ' : '') + '10px monospace'; x.textAlign = nx > 880 ? 'right' : nx < 110 ? 'left' : 'center'; x.fillText((dead ? '✖ ' : '') + name, nx > 880 ? nx + big : nx < 110 ? nx - big : nx, ny + big + 15); x.textAlign = 'center'; }
-  x.textAlign = 'left'; x.fillStyle = '#ffe9a0'; x.font = 'bold 15px monospace'; x.fillText(`${g.g === 2 ? 'GALAXY II · ' : ''}${g.gn}`, 14, 22);
-  x.font = '11px monospace'; x.fillStyle = '#c8b8a0'; x.fillText(`The Resistance vs ${g.foe} · boss: ${g.boss} (${g.sp})`, 14, 38);
-  const arcT = { war: g.bf ? (g.bd ? 'The secret base is destroyed.' : `⚠ SECRET BASE FOUND: they are building a ${g.wpn}. Raid it before it is armed!`) : 'Somewhere on this map a secret base hides. Explore next to it to find it.', cannon: `☠ ${g.boss} FLED and armed the ${g.wpn}: ${g.ds} world${g.ds === 1 ? '' : 's'} destroyed. FINAL STAND NOW!`, source: `${g.boss} is defeated. Gather the ${g.al} allied fleets and confront the Source.`, peace: 'PEACE has broken out. A giant wormhole has opened…', peace2: 'Peace across two galaxies.' }[g.arc] || '';
-  x.fillStyle = g.arc === 'cannon' ? '#ff6a6a' : g.bf && !g.bd ? '#ffb050' : '#9fd8ff'; x.font = 'bold 12px monospace'; x.fillText(arcT, 14, 606);
-  x.textAlign = 'right'; x.font = '10px monospace'; (g.log || []).forEach((t, i) => { x.fillStyle = `rgba(220,210,190,${0.45 + i * 0.12})`; x.fillText(t, 986, 22 + i * 13); });
-  x.textAlign = 'right'; x.font = '10px monospace'; x.fillStyle = 'rgba(255,233,160,.65)'; x.fillText(GV.mode === 'near' ? 'CLOSE VIEW · Z = whole galaxy' : 'WHOLE GALAXY · Z = close view', 986, 606);
-  x.textAlign = 'left'; x.font = '9px monospace'; let lx = 14; for (const [k, ic] of Object.entries(KIND_ICON)) { if (k === 'secret' && !g.bf) continue; x.fillStyle = KIND_COL[k]; const lb = ic + ' ' + (D.V15.KINDS[k] || k).replace('Resistance ', '').replace('Kingdom ', ''); x.fillText(lb, lx, 588); lx += x.measureText(lb).width + 12; }
-  x.textAlign = 'center';
+function galSetup() {
+  if (GAL.cv) return; const c = document.createElement('canvas'); c.id = 'galaxy'; c.width = 1000; c.height = 620; c.style.cssText = 'width:100%;max-width:1000px;display:block;margin:6px auto 0;border:1px solid #5a3a20;border-radius:10px;background:#04030a;cursor:pointer';
+  const tip = document.createElement('div'); tip.id = 'galtip'; tip.className = 'small'; tip.style.cssText = 'text-align:center;min-height:3.9em;color:#ffe9a0;margin-top:4px;line-height:1.35';
+  const bar = document.createElement('div'); bar.id = 'galbar'; bar.style.cssText = 'display:flex;justify-content:center;gap:6px;margin-top:8px;flex-wrap:wrap';
+  const bs = 'font-size:12px;padding:4px 11px;cursor:pointer;background:#1a1208;color:#ffe9a0;border:1px solid #fa4;border-radius:7px';
+  bar.innerHTML = `<button id="galz" style="${bs}">⊖ Zoom out [Z]</button>` + LVL.map(m => `<button data-lv="${m}" style="${bs}">${LVL_N[m]}</button>`).join('') + `<button id="galx" style="${bs}">⊕ Zoom in [X]</button>`;
+  const sub = $('mapsub'); sub.parentNode.insertBefore(bar, sub.nextSibling); bar.parentNode.insertBefore(c, bar.nextSibling); c.parentNode.insertBefore(tip, c.nextSibling); GAL.cv = c;
+  $('galz').onclick = () => { galStep(1); SFX.ui(); }; $('galx').onclick = () => { galStep(-1); SFX.ui(); };
+  bar.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { galLevel(b.dataset.lv, true); SFX.ui(); });
+  const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };
+  const hit = ev => { const [x, y] = pos(ev); let best = null, bd = 1e9; for (const t of GV.hit) { const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < t.r * t.r && d < bd) { bd = d; best = t; } } return best; };
+  c.onmousemove = ev => { const t = hit(ev); if ((t && t.key) !== (GV.hov && GV.hov.key)) { GV.hov = t; GAL.hover = t && t.id != null ? t.id : -1; galTip(); } };
+  c.onclick = ev => galAct(hit(ev));
+  c.addEventListener('wheel', ev => { ev.preventDefault(); galStep(ev.deltaY > 0 ? 1 : -1); }, { passive: false });
+  galBar();
 }
+function galBar() { const b = $('galbar'); if (!b) return; b.querySelectorAll('[data-lv]').forEach(x => { const on = x.dataset.lv === GV.mode; x.style.background = on ? '#fa4' : '#1a1208'; x.style.color = on ? '#1a1208' : '#ffe9a0'; }); }
+function galLevel(m, user) { const g = GAL.gx; if (m === 'sec' && g && (user || GV.sec == null)) { if (user && GV.mode !== 'gal') GV.sec = g.sec0; if (GV.sec == null) GV.sec = g.sec0; } if (m === 'sys' && g) GV.sec = g.sec0; GV.mode = m; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
+function galStep(d) { const i = clamp(LVL.indexOf(GV.mode) + d, 0, 2); if (LVL[i] === 'sec' && GAL.gx && d < 0 && GV.mode === 'gal') { /* keep the sector we came from */ } else if (LVL[i] === 'sec' && GAL.gx) GV.sec = GAL.gx.sec0; GV.mode = LVL[i]; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
+function galZoom(m) { galLevel(m === 'all' ? 'gal' : m === 'near' ? 'sys' : m, true); }
+function galVote(op) { if (!op) return; if (op.type === 'fleet' && op.suicide && !op.allied) return v13Suicide(op.id); send({ t: 'vote', id: op.id }); SFX.ui(); }
+function galAct(t) {
+  const g = GAL.gx; if (!t || !g) return;
+  if (t.k === 'sector') { GV.sec = t.id; GV.mode = 'sec'; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); return; }
+  if (t.op) return galVote(t.op);
+  if (t.k === 'node' && t.id === g.at) return galLevel('sys');
+  if (t.k === 'node' || t.k === 'gate') { toast(t.unk ? '🌑 Unexplored: nobody knows what is out there yet' : '🚫 Out of range: you can only jump to locations next to you (or confront the Source with the jump intel)', '#f99'); return; }
+}
+function galPt(id) { const c = GAL.cv; if (!c) return null; const t = GV.hit.find(q => q.id === id && q.op) || GV.hit.find(q => q.id === id); if (!t) return null; const r = c.getBoundingClientRect(); return { x: r.left + t.x * r.width / 1000, y: r.top + t.y * r.height / 620, vis: t.x > 0 && t.x < 1000 && t.y > 0 && t.y < 620, k: t.k }; }
+addEventListener('keydown', e => { if (!GAL.cv || !mapOpen() || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (e.key === 'z' || e.key === 'Z') galStep(1); else if (e.key === 'x' || e.key === 'X') galStep(-1); });
+const optsOf = () => (lastSnap && lastSnap.opts) || [];
+function opLine(op) { const M = MTYPES[op.type] || { n: op.type }; return op.title || M.n; }
+function galTip() {
+  const g = GAL.gx, s = lastSnap, el = $('galtip'); if (!g || !el) return; const t = GV.hov;
+  const ctrl = `<b>${esc9(g.gn)}</b> · the Resistance vs ${esc9(g.foe)}${g.ds ? ' · <span style="color:#f66">' + g.ds + ' worlds destroyed</span>' : ''}`;
+  if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet, belt, station or convoy is a mission (its card is next to it). Jump gates at the edge lead to the next systems. Click one to vote.' : GV.mode === 'sec' ? 'Star systems and deep-space sites of this sector, joined by jump lines. Click a marked one to vote, your own to open its system map.' : 'The whole galaxy turns slowly. Sectors are tinted by who controls them (as far as you know). Click a sector to open it.') + ' · Z zoom out · X zoom in</span>'; return; }
+  if (t.op) { const op = t.op, M = MTYPES[op.type] || { n: op.type, d: '' }, v = (s.votes && s.votes[op.id]) || 0;
+    el.innerHTML = `<b class="y">${esc9(opLine(op))}</b> · ${op.kind === 'main' ? '★ MAIN' : '◇ SIDE'} · <span class="d${op.diff}">${DIFFS[op.diff].n}</span> · Lv ${op.level} · ${esc9(M.n)}${op.hard ? ' · <b style="color:#f66">HEAVILY DEFENDED</b>' : ''}<br><span class="small">${M.d || ''}${op.mod && op.mod !== 'none' ? ' · ' + (MODL[op.mod] || '☄ ' + op.mod) : ''} · ${op.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '%'} · Reward ×${DIFFS[op.diff].m}</span>${v13Card(op)}<br>${s.my === op.id ? '<b style="color:#ffd24a">✓ your vote</b>' : '<b>click to vote</b>'}${v ? ' · ' + v + ' vote' + (v > 1 ? 's' : '') : ''}`; return; }
+  if (t.k === 'sector') { const sc = g.sec[t.id]; el.innerHTML = `<b style="color:${CTL_COL[sc[4]]}">${esc9(sc[1])}</b> · ${CTL_N[sc[4]]}${t.id === g.sec0 ? ' · <b style="color:#7ff">YOU ARE HERE</b>' : ''}<br><span class="small">click to open the sector map</span>`; return; }
+  const n = GAL.nodes.find(q => q[0] === t.id); if (!n) { el.innerHTML = ctrl; return; }
+  if (n[2] === 'unk') { el.innerHTML = '<b style="color:#889">Unexplored</b><br><span class="small">dark space: jump closer to see what is there</span>'; return; }
+  const st = { free: '<span style="color:#7ff">Resistance</span>', kingdom: n[14] ? '<span style="color:#aab">neutral</span>' : '<span style="color:#f77">Kingdom-held</span>', destroyed: '<span style="color:#999">DESTROYED</span>', razed: '<span style="color:#aaa">razed</span>' }[n[5]] || n[5];
+  el.innerHTML = `<b style="color:${KIND_COL[n[2]]}">${KIND_ICON[n[2]] || '●'} ${esc9(n[1])}</b> · ${n[12] ? D.V17.SUNS[n[12]].n + ' system · ' + n[13] + ' planet' + (n[13] === 1 ? '' : 's') : D.V15.KINDS[n[2]] || n[2]} · ${st}${n[10] === 1 ? ' <span style="color:#889">(last seen)</span>' : ''}${n[11] & 1 ? ' · <b style="color:#f66">Kingdom fleet</b>' : ''}${n[11] & 2 ? ' · <b style="color:#7ff">Resistance squadron</b>' : ''}${n[6] & 1 ? ' · <b style="color:#fa4">⚠ under counter-attack</b>' : ''}${n[6] & 2 ? ' · <b style="color:#f6d">🌀 infested</b>' : ''}<br>${n[0] === g.at ? '<b style="color:#7ff">▲ YOU ARE HERE</b> · click to open the system' : '<span style="color:#888">no mission offered here right now</span>'}`;
+}
+// ---- cached art: planet rotation strips, terminator shadows, suns, the spiral galaxy ----
+const PPAL = { rocky: [[128, 108, 92], [84, 74, 64], [170, 150, 128]], ice: [[196, 222, 240], [140, 182, 216], [246, 250, 255]], lava: [[46, 18, 14], [255, 96, 24], [120, 34, 12]], ocean: [[26, 76, 168], [62, 140, 76], [236, 238, 244]],
+  desert: [[204, 162, 100], [150, 108, 66], [232, 204, 150]], toxic: [[120, 150, 40], [78, 98, 28], [206, 226, 96]], jungle: [[40, 112, 52], [28, 70, 124], [96, 168, 72]], gas: [[214, 172, 120], [168, 118, 78], [244, 224, 192]],
+  ringed: [[222, 202, 150], [182, 150, 100], [244, 232, 200]], storm: [[92, 124, 204], [58, 80, 164], [186, 206, 244]], moon: [[152, 150, 148], [100, 98, 96], [204, 202, 200]], city: [[58, 58, 70], [255, 212, 120], [100, 100, 122]] };
+const PF = new Map(); let PFbusy = 0; const PF_N = 24;
+function pfKey(p) { return p[10] + p[1] + (p[2] <= 8 ? 32 : p[2] <= 16 ? 48 : 64); }
+function pfMake(p) {   // p = [name, pk, sz, R, ph, per, spin, tilt, ring, moons, seed, st]
+  const S = p[2] <= 8 ? 32 : p[2] <= 16 ? 48 : 64, c = document.createElement('canvas'); c.width = S * PF_N; c.height = S; const g = c.getContext('2d'), im = g.createImageData(S * PF_N, S), d = im.data;
+  const R = rng(p[10] | 0), GW = 48, GH = 24, grid = new Float32Array(GW * GH); for (let i = 0; i < grid.length; i++) grid[i] = R();
+  const nz = (u, v) => { u = ((u % GW) + GW) % GW; v = clamp(v, 0, GH - 1.001); const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0, x1 = (x0 + 1) % GW, a = grid[y0 * GW + x0], b = grid[y0 * GW + x1], c2 = grid[(y0 + 1) * GW + x0], e = grid[(y0 + 1) * GW + x1]; return (a * (1 - fx) + b * fx) * (1 - fy) + (c2 * (1 - fx) + e * fx) * fy; };
+  const pal = PPAL[p[1]] || PPAL.rocky, pk = p[1], gas = pk === 'gas' || pk === 'ringed' || pk === 'storm', ph0 = R() * 6, half = S / 2;
+  for (let f = 0; f < PF_N; f++) { const lon0 = f / PF_N * 2 * PI;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const nx = (x + 0.5 - half) / half, ny = (y + 0.5 - half) / half, r2 = nx * nx + ny * ny; if (r2 > 1) continue; const nzz = sqrt(1 - r2), lat = Math.asin(ny), lon = atan2(nx, nzz) + lon0;
+      const u = lon / (2 * PI) * GW, v = (lat / PI + 0.5) * (GH - 1), n1 = nz(u, v) * 0.65 + nz(u * 2.3 + 7, v * 2.1) * 0.35; let col, t;
+      if (gas) { t = 0.5 + 0.5 * sin(lat * 11 + n1 * 2.6 + ph0); col = n1 > 0.8 && pk === 'storm' ? pal[2] : null; if (!col) col = [pal[0][0] * t + pal[1][0] * (1 - t), pal[0][1] * t + pal[1][1] * (1 - t), pal[0][2] * t + pal[1][2] * (1 - t)]; }
+      else if (pk === 'ocean' || pk === 'jungle') col = abs(lat) > 1.25 ? pal[2] : n1 > 0.56 ? pal[1] : pal[0];
+      else if (pk === 'lava') col = n1 > 0.63 ? pal[1] : n1 > 0.5 ? pal[2] : pal[0];
+      else if (pk === 'city') col = n1 > 0.62 && ((x + y + f) % 3 === 0) ? pal[1] : pal[0];
+      else { t = clamp((n1 - 0.25) * 1.6, 0, 1); col = n1 > 0.8 ? pal[2] : [pal[0][0] * t + pal[1][0] * (1 - t), pal[0][1] * t + pal[1][1] * (1 - t), pal[0][2] * t + pal[1][2] * (1 - t)]; }
+      const sh = 0.55 + 0.45 * nzz, o = (y * S * PF_N + f * S + x) * 4; d[o] = col[0] * sh; d[o + 1] = col[1] * sh; d[o + 2] = col[2] * sh; d[o + 3] = r2 > 0.92 ? 255 * (1 - (r2 - 0.92) / 0.08) : 255;
+    } }
+  g.putImageData(im, 0, 0); c.S = S; return c;
+}
+function pfGet(p) { const k = pfKey(p); let c = PF.get(k); if (c) return c; if (PFbusy) return null; PFbusy = 1; c = pfMake(p); PF.set(k, c); if (PF.size > 60) PF.delete(PF.keys().next().value); return c; }   // at most one new planet per frame
+const SHD = {}; function shadowSpr() { if (SHD.c) return SHD.c; const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 32, 0, TAU); g.clip(); const gr = g.createLinearGradient(0, 0, S, 0); gr.addColorStop(0, 'rgba(0,0,8,0)'); gr.addColorStop(0.42, 'rgba(0,0,8,0.04)'); gr.addColorStop(0.56, 'rgba(0,0,8,0.62)'); gr.addColorStop(1, 'rgba(0,0,8,0.93)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); return SHD.c = c; }
+const SUNC = {}; function sunSpr(t, R) { const k = t + R; if (SUNC[k]) return SUNC[k]; const S = D.V17.SUNS[t], G = round(R * 2.8), c = document.createElement('canvas'); c.width = c.height = G * 2; const g = c.getContext('2d');
+  g.drawImage(glow(S.c, G), 0, 0); const gr = g.createRadialGradient(G - R * 0.3, G - R * 0.3, R * 0.1, G, G, R); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, S.c2); gr.addColorStop(1, S.c); g.fillStyle = gr; g.beginPath(); g.arc(G, G, R, 0, TAU); g.fill(); return SUNC[k] = c; }
+let SPIRAL = null; function spiralSpr() { if (SPIRAL) return SPIRAL; const S = 560, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), R = rng(77);
+  g.drawImage(glow('#ffe8c0', 120), S / 2 - 120, S / 2 - 120); g.globalAlpha = 0.5; g.drawImage(glow('#b080ff', 250), S / 2 - 250, S / 2 - 250); g.globalAlpha = 1;
+  for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 700; i++) { const t = i / 700, a = arm * PI + t * 3.4 * PI, rr = 30 + t * 240, j = (R() - 0.5) * (18 + t * 40), x = S / 2 + cos(a) * rr + cos(a + 1.57) * j, y = S / 2 + sin(a) * rr + sin(a + 1.57) * j;
+    g.globalAlpha = 0.08 + 0.25 * (1 - t); const col = R() < 0.25 ? '#ff9ad0' : R() < 0.5 ? '#9ac8ff' : '#fff0d8'; g.drawImage(glow(col, 10), x - 10, y - 10); if (R() < 0.35) { g.globalAlpha = 0.9; g.fillStyle = '#fff'; g.fillRect(x, y, 1.2, 1.2); } }
+  g.globalAlpha = 1; return SPIRAL = c; }
+function galBg(x) { x.fillStyle = '#04030a'; x.fillRect(0, 0, 1000, 620); x.globalAlpha = 0.5; x.drawImage(neb, 0, 0, 512, 512 * 620 / 1000, 0, 0, 1000, 620); x.globalAlpha = 1; for (let i = 0; i < 160; i++) { x.fillStyle = i % 9 ? 'rgba(255,255,255,.45)' : '#ffe9c0'; x.fillRect((i * 271) % 1000, (i * 137 + (i % 7) * 31) % 620, i % 13 ? 1 : 2, i % 13 ? 1 : 2); } }
+function galHead(x, a, b) { x.textAlign = 'left'; x.fillStyle = '#ffe9a0'; x.font = 'bold 15px monospace'; x.fillText(a, 14, 22); x.font = '11px monospace'; x.fillStyle = '#c8b8a0'; x.fillText(b, 14, 38); }
+function galArc(x, g) { const arcT = { war: g.bf && !g.bd ? `⚠ SECRET BASE FOUND: they are building a ${g.wpn}. Raid it (heavily defended) or wait for ${g.boss} to fall` : '', cannon: `☠ ${g.boss} FLED to his base: his CRUSADE has destroyed ${g.ds} world${g.ds === 1 ? '' : 's'}/suns. FINAL STAND now!`, source: `${g.boss} is defeated. Gather the ${g.al} allied fleets and confront the Source.`, peace: 'PEACE has broken out. A giant wormhole has opened…', peace2: 'Peace across two galaxies.' }[g.arc] || '';
+  if (arcT) { x.textAlign = 'left'; x.fillStyle = g.arc === 'cannon' ? '#ff6a6a' : g.bf && !g.bd ? '#ffb050' : '#9fd8ff'; x.font = 'bold 12px monospace'; x.fillText(arcT, 14, 606); }
+  x.textAlign = 'right'; x.font = '10px monospace'; (g.log || []).forEach((t, i) => { x.fillStyle = `rgba(220,210,190,${0.45 + i * 0.12})`; x.fillText(t, 986, 22 + i * 13); }); x.textAlign = 'center'; }
+// mission info drawn right on the map: one small cached card per option
+const PNL = new Map();
+function panelSpr(op, jump) {
+  const s = lastSnap || {}, v = (s.votes && s.votes[op.id]) || 0, mine = s.my === op.id, k = op.id + '|' + v + '|' + (mine ? 1 : 0) + '|' + (jump || ''); let c = PNL.get(k); if (c) return c;
+  const d = 2, Wd = 214, Hd = v ? 60 : 50; c = document.createElement('canvas'); c.width = Wd * d; c.height = Hd * d; c.w = Wd; c.h = Hd; const g = c.getContext('2d'); g.scale(d, d);
+  g.fillStyle = 'rgba(8,10,22,.84)'; g.strokeStyle = mine ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : op.hard ? '#ff5a4a' : '#5ad'; g.lineWidth = mine ? 2 : 1; g.beginPath(); g.roundRect ? g.roundRect(1, 1, Wd - 2, Hd - 2, 6) : g.rect(1, 1, Wd - 2, Hd - 2); g.fill(); g.stroke();
+  const M = MTYPES[op.type] || { n: op.type }, cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
+  g.textAlign = 'left'; g.font = 'bold 10px monospace'; g.fillStyle = op.kind === 'main' ? '#ffe9a0' : '#9fd8ff'; g.fillText((jump === 2 ? '⟫⟫ HYPERJUMP · ' : jump ? '⟫ JUMP · ' : '◉ HERE · ') + (op.kind === 'main' ? '★ MAIN · ' : '') + 'Lv ' + op.level, 7, 13);
+  g.fillStyle = ['#8f8', '#fd6', '#f96', '#f55'][op.diff] || '#fff'; g.textAlign = 'right'; g.fillText(DIFFS[op.diff].n, Wd - 7, 13); g.textAlign = 'left';
+  g.font = 'bold 11px monospace'; g.fillStyle = '#fff'; g.fillText(cut(opLine(op), 29), 7, 28); g.font = '10px monospace'; g.fillStyle = '#c8d0e0'; g.fillText(cut(M.n + ' · ×' + DIFFS[op.diff].m + (op.hard ? ' · HEAVILY DEFENDED' : op.ion ? ' · ion storm' : op.sun ? ' · solar flares' : ''), 33), 7, 42);
+  if (v) { g.fillStyle = '#ffd24a'; g.fillText('▮'.repeat(min(v, 10)) + ' ' + v + (mine ? ' · your vote' : ''), 7, 55); }
+  if (PNL.size > 80) PNL.clear(); PNL.set(k, c); return c;
+}
+// ---- level 1: the STAR SYSTEM ----
+function sysGeo(g) { const y = g.sys; let mR = 0; for (const p of y.p) mR = max(mR, p[3] + p[2] * 2); for (const q of y.pl) mR = max(mR, q[4] + 10);
+  const k = min(400 / mR, 1.5); return { cx: 500, cy: 318, k, sq: 0.42 }; }
+function sysPlanet(G, p, T) { const a = p[4] + T * TAU / (p[5] * 0.5); return [G.cx + cos(a) * p[3] * G.k, G.cy + sin(a) * p[3] * G.k * G.sq, a]; }
+const prad = (G, p) => clamp(p[2] * (0.85 + G.k * 0.8), 5, 50);
+function sysStatic(x, g, s) {
+  galBg(x); const y = g.sys, G = sysGeo(g); x.lineWidth = 1;
+  for (const p of y.p) { x.strokeStyle = p[11] === 'ok' ? 'rgba(150,170,220,.22)' : 'rgba(255,90,60,.16)'; x.setLineDash(p[11] === 'ok' ? [] : [4, 6]); x.beginPath(); x.ellipse(G.cx, G.cy, p[3] * G.k, p[3] * G.k * G.sq, 0, 0, TAU); x.stroke(); }
+  x.setLineDash([]); const R = rng(g.at * 31 + 7);
+  for (const q of y.pl) if (q[0] === 'belt') for (let i = 0; i < 260; i++) { const a = R() * TAU, rr = q[4] * G.k * (0.94 + R() * 0.12); x.fillStyle = R() < 0.3 ? '#a89880' : '#6a6058'; const z = 0.8 + R() * 1.6; x.fillRect(G.cx + cos(a) * rr, G.cy + sin(a) * rr * G.sq, z, z); }
+  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${GAL.here ? GAL.here[1] : ''} system`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} planet${y.p.length === 1 ? '' : 's'}${y.dead ? ' · ☠ the sun was crushed' : ''} · sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : '?'}`);
+  galArc(x, g);
+}
+function sysDraw(x, g, s, T) {
+  const y = g.sys, G = sysGeo(g), hit = GV.hit, opts = optsOf(); hit.length = 0;
+  // sun(s): the binary pair circles its barycentre
+  if (y.dead) { x.drawImage(glow('#5a3a6a', 60), G.cx - 60, G.cy - 60); x.fillStyle = '#000'; x.beginPath(); x.arc(G.cx, G.cy, 16, 0, TAU); x.fill(); x.strokeStyle = '#a070ff'; x.lineWidth = 2; x.beginPath(); x.arc(G.cx, G.cy, 18, 0, TAU); x.stroke(); }
+  else { const S = D.V17.SUNS[y.sun], rS = round(S.r * clamp(G.k * 1.4, 0.7, 1.4)), sp = sunSpr(y.sun, rS), pu = 1 + 0.03 * sin(T * 2);
+    if (y.sun2) { const S2 = D.V17.SUNS[y.sun2], r2 = round(S2.r * 0.7), sp2 = sunSpr(y.sun2, r2), a = T * 0.5, d = rS + r2 + 6; x.drawImage(sp, G.cx + cos(a) * d * 0.4 - sp.width / 2, G.cy + sin(a) * d * 0.18 - sp.height / 2); x.drawImage(sp2, G.cx - cos(a) * d * 0.9 - sp2.width / 2, G.cy - sin(a) * d * 0.4 - sp2.height / 2); }
+    else x.drawImage(sp, G.cx - sp.width * pu / 2, G.cy - sp.height * pu / 2, sp.width * pu, sp.height * pu); }
+  // planets, depth sorted (far side first)
+  const P = y.p.map((p, i) => { const [px, py, a] = sysPlanet(G, p, T); return { p, i, px, py, a }; }).sort((u, v) => u.py - v.py); PFbusy = 0;
+  const pos = [];
+  for (const q of P) { const p = q.p, r = prad(G, p); pos[q.i] = [q.px, q.py, r];
+    if (p[11] !== 'ok') { const R = rng(p[10]); x.fillStyle = '#6a5a50'; for (let k = 0; k < 14; k++) { const a = R() * TAU + T * 0.1, d = r * (0.3 + R() * 1.4); x.fillRect(q.px + cos(a) * d, q.py + sin(a) * d * 0.7, 2, 2); } x.fillStyle = '#ff6a3a'; x.font = '9px monospace'; x.textAlign = 'center'; x.fillText('✖ ' + p[0], q.px, q.py + r + 12); continue; }
+    const ringR = r * 2.1, tl = p[7];
+    if (p[8]) { x.save(); x.translate(q.px, q.py); x.rotate(tl); x.strokeStyle = 'rgba(220,200,160,.55)'; x.lineWidth = max(1.5, r * 0.25); x.beginPath(); x.ellipse(0, 0, ringR, ringR * 0.3, 0, PI, TAU); x.stroke(); x.restore(); }
+    const sp = pfGet(p); x.save(); x.translate(q.px, q.py);
+    if (sp) { const sd = r * 2, f = (((floor(T * p[6] / 6 * PF_N) % PF_N) + PF_N) % PF_N); x.save(); x.rotate(tl); x.drawImage(sp, f * sp.S, 0, sp.S, sp.S, -r, -r, sd, sd); x.restore(); x.rotate(atan2(G.cy - q.py, G.cx - q.px) + PI); x.drawImage(shadowSpr(), -r, -r, sd, sd); }
+    else { x.fillStyle = '#556'; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); }
+    x.restore();
+    if (p[8]) { x.save(); x.translate(q.px, q.py); x.rotate(tl); x.strokeStyle = 'rgba(240,220,180,.7)'; x.lineWidth = max(1.5, r * 0.25); x.beginPath(); x.ellipse(0, 0, ringR, ringR * 0.3, 0, 0, PI); x.stroke(); x.restore(); }
+    for (let m = 0; m < p[9]; m++) { const a = T * (0.9 - m * 0.2) * (p[6] < 0 ? -1 : 1) + m * 2.1, d = r + 7 + m * 5; x.fillStyle = '#c8c4c0'; x.fillRect(q.px + cos(a) * d - 1, q.py + sin(a) * d * 0.5 - 1, 2.2, 2.2); }
+    x.fillStyle = 'rgba(220,225,240,.75)'; x.font = '9px monospace'; x.textAlign = 'center'; x.fillText(p[0], q.px, q.py + r + 11);
+  }
+  // places (missions inside this system) and gates (jumps to the next systems)
+  const panels = [];
+  y.pl.forEach((q, i) => { let px, py;
+    if (q[1] >= 0 && pos[q[1]]) { const [a, b, r] = pos[q[1]]; if (q[0] === 'station') { px = a + r + 10; py = b - r - 6; x.strokeStyle = '#c8d4e0'; x.lineWidth = 1.5; x.strokeRect(px - 4, py - 4, 8, 8); x.beginPath(); x.moveTo(px - 8, py); x.lineTo(px + 8, py); x.stroke(); } else { px = a; py = b; } }
+    else if (q[0] === 'belt') { const a = 2.2 + i; px = G.cx + cos(a) * q[4] * G.k; py = G.cy + sin(a) * q[4] * G.k * G.sq; }
+    else { const u = (T * 0.02 + i * 0.37) % 1, a0 = -2.6, a1 = 0.5; px = G.cx + cos(a0 + (a1 - a0) * u) * 360; py = G.cy + sin(a0 + (a1 - a0) * u) * 175; x.fillStyle = '#ffd890'; for (let k = 0; k < 3; k++) x.fillRect(px - 9 + k * 7, py - 1.5, 5, 3); }
+    if (px == null) return; const op = opts.find(o => o.node === g.at && o.pl === i);
+    if (q[3] === 'free') { x.strokeStyle = 'rgba(95,240,255,.6)'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, 9, 0, TAU); x.stroke(); }
+    if (op) { const pul = 1 + 0.15 * sin(T * 4 + i), mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.8; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(px, py, 15 * pul, 0, TAU); x.stroke(); x.setLineDash([]); panels.push([op, px, py, 0]); }
+    hit.push({ k: 'place', key: 'p' + i, id: op ? op.id : 'p' + i, op, x: px, y: py, r: 26 });
+  });
+  const N = new Map(GAL.nodes.map(n => [n[0], n])), A = N.get(g.at), adj = new Set(); for (const [a, b] of g.e) { if (a === g.at) adj.add(b); if (b === g.at) adj.add(a); }
+  for (const o of opts) if (o.node != null && o.node !== g.at) adj.add(o.node);
+  const gates = [...adj].map(id => { const B = N.get(id); return [id, B, B && A ? atan2(B[4] - A[4], B[3] - A[3]) : 0]; }).sort((u, v) => u[2] - v[2]);
+  if (gates.length > 1) { const mid = (gates[0][2] + gates[gates.length - 1][2]) / 2, sp = max(0.5, (gates[gates.length - 1][2] - gates[0][2]) / (gates.length - 1)); gates.forEach((q, i) => q[2] = mid + (i - (gates.length - 1) / 2) * sp); }   // spread the gates out so their cards never stack
+  for (const [id, B, a] of gates) { if (!B) continue; const gx = G.cx + cos(a) * 470, gy = G.cy + sin(a) * 262, op = opts.find(o => o.node === id && o.type !== 'fleet') || opts.find(o => o.node === id), hyper = B[9] !== GAL.here[9], dead = B[5] === 'destroyed';
+    x.save(); x.translate(gx, gy); x.rotate(T * (hyper ? 1.2 : 0.7)); x.strokeStyle = dead ? '#555' : hyper ? '#c890ff' : '#7fd8ff'; x.lineWidth = 2; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(0, 0, 11, k * 2.09, k * 2.09 + 1.4); x.stroke(); } x.restore();
+    x.fillStyle = dead ? '#777' : B[10] ? '#dde' : '#778'; x.font = '9px monospace'; x.textAlign = 'center'; x.fillText((hyper ? '⟫⟫ ' : '⟫ ') + (B[2] === 'unk' ? 'uncharted' : B[1]), gx, gy + 24);
+    if (op) { const mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.6; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(gx, gy, 17 * (1 + 0.12 * sin(T * 4 + id)), 0, TAU); x.stroke(); x.setLineDash([]); panels.push([op, gx, gy, hyper ? 2 : 1]); }
+    hit.push({ k: 'gate', key: 'g' + id, id, op, unk: B[2] === 'unk', x: gx, y: gy, r: 28 }); }
+  // the mission info lives on the places themselves
+  panels.sort((u, v) => v[3] - u[3]); const placed = [];
+  for (const [op, px, py, j] of panels) { const c = panelSpr(op, j), w = c.w, h = c.h; let bx, by, best = null, bo = 1e9;
+    for (const [ox, oy] of [[18, -h - 6], [-w - 18, -h - 6], [18, 18], [-w - 18, 18], [-w / 2, -h - 22], [-w / 2, 24]]) { const cx_ = clamp(px + ox, 6, 994 - w), cy_ = clamp(py + oy, 46, 590 - h); let ov = 0; for (const r of placed) ov += max(0, min(cx_ + w, r[0] + r[2]) - max(cx_, r[0])) * max(0, min(cy_ + h, r[1] + r[3]) - max(cy_, r[1])); if (ov < bo) { bo = ov; best = [cx_, cy_]; } if (!ov) break; }
+    [bx, by] = best; placed.push([bx, by, w, h]); x.drawImage(c, bx, by, w, h); hit.push({ k: 'panel', key: 'c' + op.id, id: op.id, op, x: bx + w / 2, y: by + h / 2, r: h * 0.75 }); }
+  // YOU
+  x.save(); x.translate(G.cx + 70, G.cy - 50 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', 0, -10); x.restore();
+}
+// ---- level 2: the SECTOR (star systems + deep-space sites joined by jump lines) ----
+function secFit(g, si) { const ns = GAL.nodes.filter(n => n[9] === si); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of ns) { x0 = min(x0, n[3]); x1 = max(x1, n[3]); y0 = min(y0, n[4]); y1 = max(y1, n[4]); }
+  if (!ns.length) { x0 = 400; x1 = 600; y0 = 200; y1 = 400; } const k = min(760 / max(x1 - x0, 120), 400 / max(y1 - y0, 90), 3.2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { k, f: (px, py) => [500 + (px - cx) * k, 320 + (py - cy) * k], ns }; }
+function secStatic(x, g, s, F) {
+  galBg(x); const N = new Map(GAL.nodes.map(n => [n[0], n])), si = GV.sec, sc = g.sec[si] || [si, '?', 0, 0, '?', 0];
+  x.globalAlpha = 0.16; x.drawImage(glow(CTL_COL[sc[4]], 300), 200, 20, 600, 600); x.globalAlpha = 1;
+  for (const n of F.ns) if (n[2] === 'nebula' && n[10]) { const [px, py] = F.f(n[3], n[4]); x.globalAlpha = 0.55; x.drawImage(glow('#a060ff', 90), px - 90, py - 90); x.drawImage(glow('#ff70c0', 50), px - 20, py - 60); x.globalAlpha = 1; }
+  for (const [a, b] of g.e) { const A = N.get(a), B = N.get(b); if (!A || !B) continue; const ia = A[9] === si, ib = B[9] === si; if (!ia && !ib) continue;
+    const [ax, ay] = ia ? F.f(A[3], A[4]) : F.f(B[3], B[4]); if (ia && ib) { const [bx, by] = F.f(B[3], B[4]), dark = A[2] === 'unk' || B[2] === 'unk', dead = A[5] === 'destroyed' || B[5] === 'destroyed';
+      x.strokeStyle = dead ? 'rgba(120,120,120,.2)' : dark ? 'rgba(90,100,130,.25)' : A[5] === 'free' && B[5] === 'free' ? 'rgba(110,230,255,.45)' : 'rgba(200,180,255,.3)'; x.lineWidth = 1.6; x.setLineDash(dark ? [3, 6] : []); x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); x.setLineDash([]); continue; }
+    const O = ia ? B : A, osc = g.sec[O[9]] || [0, '?'], [ox, oy] = F.f(O[3], O[4]), a2 = atan2(oy - ay, ox - ax), ex = clamp(ax + cos(a2) * 150, 30, 970), ey = clamp(ay + sin(a2) * 150, 56, 580);
+    x.strokeStyle = 'rgba(200,140,255,.35)'; x.lineWidth = 1.4; x.setLineDash([2, 5]); x.beginPath(); x.moveTo(ax, ay); x.lineTo(ex, ey); x.stroke(); x.setLineDash([]); x.fillStyle = '#c8a0ff'; x.font = '9px monospace'; x.textAlign = 'center'; x.fillText('⟫⟫ ' + osc[1], ex, ey + (ey > ay ? 12 : -6)); }
+  for (const n of F.ns) { const [id, name, kind, , , st, fl, , , , vis] = n, [px, py] = F.f(n[3], n[4]), dead = st === 'destroyed';
+    if (kind === 'unk') { x.drawImage(glow('#000000', 34), px - 34, py - 34); x.fillStyle = '#2a2c3a'; x.beginPath(); x.arc(px, py, 10, 0, TAU); x.fill(); x.fillStyle = '#667'; x.font = 'bold 12px monospace'; x.textAlign = 'center'; x.fillText('?', px, py + 4); continue; }
+    x.globalAlpha = vis === 1 ? 0.6 : 1;
+    if (dead) { x.strokeStyle = '#777'; x.lineWidth = 1.5; for (let k = 0; k < 7; k++) { const a = k * 0.9 + id; x.beginPath(); x.moveTo(px + cos(a) * 4, py + sin(a) * 4); x.lineTo(px + cos(a) * (10 + (k % 3) * 5), py + sin(a) * (10 + (k % 3) * 5)); x.stroke(); } }
+    else if (n[12]) { const sp = sunSpr(n[12], kind === 'source' ? 14 : 9); x.drawImage(sp, px - sp.width / 2, py - sp.height / 2); for (let k = 0; k < n[13]; k++) { const a = k * 1.3 + id; x.fillStyle = '#9ab'; x.fillRect(px + cos(a) * (16 + k * 3) - 1, py + sin(a) * (16 + k * 3) * 0.5 - 1, 2.4, 2.4); } }
+    else { const col = KIND_COL[kind] || '#9cf'; x.drawImage(glow(col, 18), px - 18, py - 18); x.fillStyle = '#fff'; x.font = 'bold 14px monospace'; x.textAlign = 'center'; x.fillText(KIND_ICON[kind] || '●', px, py + 5); }
+    x.lineWidth = 2; x.strokeStyle = dead ? '#444' : st === 'free' ? '#5ff0ff' : st === 'razed' ? '#888' : n[14] ? '#a0a6b8' : '#ff4a4a'; x.beginPath(); x.arc(px, py, 21, 0, TAU); x.stroke();
+    if (fl & 2) { x.strokeStyle = '#e050ff'; x.setLineDash([2, 3]); x.beginPath(); x.arc(px, py, 25, 0, TAU); x.stroke(); x.setLineDash([]); }
+    x.fillStyle = dead ? '#777' : '#e8e0d0'; x.font = (kind === 'source' || kind === 'secret' ? 'bold ' : '') + '10px monospace'; x.textAlign = 'center'; x.fillText((dead ? '✖ ' : '') + name + (vis === 1 ? ' ·last seen' : ''), px, py + 36);
+    x.globalAlpha = 1; }
+  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${sc[1] === '?' ? 'Uncharted sector' : sc[1]} sector`, `${CTL_N[sc[4]]} · ${F.ns.filter(n => n[12]).length} star systems, ${F.ns.filter(n => !n[12] && n[2] !== 'unk').length} deep-space sites, ${F.ns.filter(n => n[2] === 'unk').length} uncharted`);
+  galArc(x, g);
+}
+function secDraw(x, g, s, T, F) {
+  const hit = GV.hit, opts = optsOf(), N = new Map(GAL.nodes.map(n => [n[0], n])); hit.length = 0;
+  x.setLineDash([8, 6]); x.lineDashOffset = -T * 20; x.lineWidth = 2.5;
+  for (const [a, b] of g.e) { if (a !== g.at && b !== g.at) continue; const A = N.get(a), B = N.get(b); if (!A || !B || A[9] !== GV.sec || B[9] !== GV.sec) continue; const [ax, ay] = F.f(A[3], A[4]), [bx, by] = F.f(B[3], B[4]); x.strokeStyle = 'rgba(255,233,160,.7)'; x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke(); }
+  x.setLineDash([]);
+  for (const n of F.ns) { const [id, , kind, , , , fl] = n, [px, py] = F.f(n[3], n[4]), op = opts.find(o => o.node === id && o.type !== 'fleet' && !o.local) || opts.find(o => o.node === id && !o.local);
+    if (n[11] & 1) { x.fillStyle = '#ff5a4a'; for (let k = 0; k < 3; k++) { const a = T * 0.6 + k * 2.1; x.save(); x.translate(px + cos(a) * 30, py + sin(a) * 18); x.rotate(a + 1.57); x.beginPath(); x.moveTo(0, -5); x.lineTo(4, 4); x.lineTo(-4, 4); x.closePath(); x.fill(); x.restore(); } }
+    if (n[11] & 2) { x.fillStyle = '#5ff0ff'; for (let k = 0; k < 2; k++) { const a = -T * 0.8 + k * 3.1; x.save(); x.translate(px + cos(a) * 33, py + sin(a) * 20); x.rotate(a - 1.57); x.beginPath(); x.moveTo(0, -5); x.lineTo(4, 4); x.lineTo(-4, 4); x.closePath(); x.fill(); x.restore(); } }
+    if (fl & 1) { x.fillStyle = (T * 3 | 0) % 2 ? '#ffb030' : '#ff5020'; x.font = 'bold 15px monospace'; x.textAlign = 'center'; x.fillText('!', px + 26, py - 16); }
+    if (op) { const mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#fff'; x.lineWidth = mine ? 3.5 : 2; x.setLineDash([5, 4]); x.lineDashOffset = T * 12; x.beginPath(); x.arc(px, py, 29 * (1 + 0.12 * sin(T * 4 + id)), 0, TAU); x.stroke(); x.setLineDash([]); }
+    hit.push({ k: 'node', key: 'n' + id, id, op, unk: kind === 'unk', x: px, y: py, r: 30 }); }
+  const A = N.get(g.at); if (A && A[9] === GV.sec) { const [ax, ay] = F.f(A[3], A[4]); x.save(); x.translate(ax, ay - 40 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', 0, -10); x.restore();
+    if (g.q) { const [qx, qy] = F.f(g.q[0], g.q[1]), ex = clamp(qx, 40, 960), ey = clamp(qy, 60, 570); galQ(x, ax, ay, ex, ey, T); } }
+}
+// the hidden base: nothing but a dotted line to a question mark until it is actually found
+function galQ(x, ax, ay, qx, qy, T) { x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1.5; x.setLineDash([2, 7]); x.lineDashOffset = -T * 14; x.beginPath(); x.moveTo(ax, ay); x.lineTo(qx, qy); x.stroke(); x.setLineDash([]);
+  x.fillStyle = 'rgba(20,20,30,.8)'; x.beginPath(); x.arc(qx, qy, 13, 0, TAU); x.fill(); x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 1.2; x.beginPath(); x.arc(qx, qy, 13, 0, TAU); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 16px monospace'; x.textAlign = 'center'; x.fillText('?', qx, qy + 6); }
+// ---- level 3: the GALAXY (a slowly turning spiral; sectors tinted by who controls them, unexplored = dark) ----
+function galPos(g) { const S = g.sec, order = S.slice().sort((a, b) => a[2] - b[2]), out = new Map(), rot = GV.T * 0.012;
+  order.forEach((sc, i) => { const t = 1 - i / max(1, order.length - 1) * 0.86, arm = sc[3] > 330 ? 1 : 0, a = arm * PI + t * 3.4 * PI * 0.92 + rot, rr = 36 + t * 232; out.set(sc[0], [500 + cos(a) * rr * 1.7, 318 + sin(a) * rr * 1.02]); }); return out; }
+function galLevelDraw(x, g, s, T) {
+  galBg(x); const hit = GV.hit; hit.length = 0; const rot = T * 0.012, sp = spiralSpr();
+  x.save(); x.translate(500, 318); x.scale(1.7, 1.02); x.rotate(rot); x.drawImage(sp, -280, -280); x.restore(); GV.T = T;
+  const P = galPos(g);
+  for (const [a, b] of g.hl) { const A = P.get(a), B = P.get(b), sa = g.sec[a], sb = g.sec[b]; if (!A || !B) continue; const dk = !sa[5] || !sb[5]; x.strokeStyle = dk ? 'rgba(90,90,120,.3)' : 'rgba(200,170,255,.55)'; x.lineWidth = 1.6; x.setLineDash(dk ? [3, 7] : [10, 6]); x.lineDashOffset = -T * 8; x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); }
+  x.setLineDash([]);
+  for (const sc of g.sec) { const [px, py] = P.get(sc[0]), seen = sc[5], c = CTL_COL[sc[4]];
+    if (!seen) { x.globalAlpha = 0.92; x.drawImage(glow('#000000', 62), px - 62, py - 62); x.globalAlpha = 1; x.fillStyle = '#556'; x.font = 'bold 15px monospace'; x.textAlign = 'center'; x.fillText('?', px, py + 5); }
+    else { x.globalAlpha = 0.55; x.drawImage(glow(c, 46), px - 46, py - 46); x.globalAlpha = 1; x.strokeStyle = c; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 20, 0, TAU); x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText(sc[1], px, py + 34); }
+    if (sc[0] === GV.sec) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(px, py, 27, 0, TAU); x.stroke(); }
+    hit.push({ k: 'sector', key: 's' + sc[0], id: sc[0], x: px, y: py, r: 30 }); }
+  const Y = P.get(g.sec0); if (Y) { x.save(); x.translate(Y[0], Y[1] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', 0, -10); x.restore();
+    if (g.q) { let bs = null, bd = 1e12; for (const sc of g.sec) { const d = (sc[2] - g.q[0]) ** 2 + (sc[3] - g.q[1]) ** 2; if (d < bd) { bd = d; bs = sc[0]; } } const Q = P.get(bs); if (Q) galQ(x, Y[0], Y[1], Q[0] + 26, Q[1] - 22, T); }
+    const src = GAL.nodes.find(n => n[0] === g.src), SP = src && P.get(src[9]); if (SP && src[9] !== g.sec0 && g.arc !== 'peace' && g.arc !== 'peace2') { x.strokeStyle = g.arc === 'source' ? 'rgba(120,255,200,.8)' : 'rgba(255,60,220,.4)'; x.lineWidth = 2; x.setLineDash([3, 9]); x.lineDashOffset = -T * 40; x.beginPath(); x.moveTo(Y[0], Y[1]); x.quadraticCurveTo((Y[0] + SP[0]) / 2, min(Y[1], SP[1]) - 90, SP[0], SP[1]); x.stroke(); x.setLineDash([]);
+      x.fillStyle = g.arc === 'source' ? '#8fffd0' : '#ff7ae8'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText(g.arc === 'source' ? `ALL ${g.al} ALLIED FLEETS READY → THE SOURCE` : 'jump intel → the Source', (Y[0] + SP[0]) / 2, min(Y[1], SP[1]) - 50); } }
+  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${g.gn}`, `The Resistance vs ${g.foe} · boss: ${g.boss} (${g.sp})`);
+  x.textAlign = 'left'; x.font = '10px monospace'; let lx = 14; for (const k of ['k', 'r', 'n', 'b', '?']) { x.fillStyle = k === '?' ? '#667' : CTL_COL[k]; const lb = '● ' + CTL_N[k]; x.fillText(lb, lx, 588); lx += x.measureText(lb).width + 14; }
+  galArc(x, g);
+}
+// ---- the warp / hyperjump transition (short, cheap: 70 streaks) ----
+function warpDraw(x, T) { const w = GV.warp; if (!w) return; const u = (performance.now() - w.t0) / 1000 / w.d; if (u >= 1) { GV.warp = null; GALS.key = ''; return; }
+  const a = u < 0.2 ? u / 0.2 : u > 0.75 ? (1 - u) / 0.25 : 1, col = w.k === 2 ? '200,150,255' : w.k === 3 ? '160,255,220' : '150,210,255'; x.fillStyle = `rgba(2,2,10,${0.97 * a})`; x.fillRect(0, 0, 1000, 620);
+  const R = rng(w.seed), sp = u * u * (w.k === 2 ? 1.6 : 1); x.lineCap = 'round';
+  for (let i = 0; i < 70; i++) { const an = R() * TAU, r0 = 20 + R() * 380, r1 = r0 + 30 + sp * 900 * (0.4 + R()); x.strokeStyle = `rgba(${col},${a * (0.3 + R() * 0.7)})`; x.lineWidth = 1 + R() * 2; x.beginPath(); x.moveTo(500 + cos(an) * r0, 310 + sin(an) * r0 * 0.7); x.lineTo(500 + cos(an) * r1, 310 + sin(an) * r1 * 0.7); x.stroke(); }
+  x.globalAlpha = a * (0.5 + 0.5 * sin(u * PI)); x.drawImage(glow(w.k === 2 ? '#b080ff' : '#9fd8ff', 120), 380, 190); x.globalAlpha = a; x.fillStyle = '#fff'; x.font = 'bold 26px monospace'; x.textAlign = 'center';
+  x.fillText((w.k === 2 ? '⟫⟫ HYPERJUMP → ' : w.k === 3 ? '◎ WORMHOLE → ' : '⟫ WARP JUMP → ') + w.name, 500, 318); x.font = '12px monospace'; x.fillText(w.k === 2 ? 'crossing into the ' + w.sec + ' sector' : w.k === 3 ? 'thrown across the galaxy' : 'jump line to the next system', 500, 342); x.globalAlpha = 1; x.lineCap = 'butt'; }
+function warpStart(k, name, sec) { GV.warp = { t0: performance.now(), d: k === 2 ? 1.8 : k === 3 ? 1.6 : 1.2, k, name, sec, seed: (random() * 1e6) | 0 }; }
+// which options sit on the map (places / gates); anything else (wormhole prompt, odd fleets) keeps a small card below
+function mapOps(g, opts) { const on = new Set(); if (!g) return on; const seen = new Set();
+  const pls = new Set(); for (const o of opts) if (o.node === g.at && o.pl != null && g.sys && g.sys.pl[o.pl] && !pls.has(o.pl)) { pls.add(o.pl); on.add(o.id); }
+  for (const o of opts) if (!o.local && o.node != null && o.node !== g.at && o.type !== 'fleet' && !seen.has(o.node)) { seen.add(o.node); on.add(o.id); }
+  for (const o of opts) if (!o.local && o.node != null && o.node !== g.at && !seen.has(o.node)) { seen.add(o.node); on.add(o.id); }
+  return on; }
 function galDraw(force) {
   const s = lastSnap, g = GAL.gx, c = GAL.cv; if (!c || !g || $('map').classList.contains('hide')) return; const now = performance.now();
-  if (!force && now - GALS.last < (GV.t ? 30 : 48)) return; const dtv = min(0.1, (now - (GALS.last || now)) / 1000); GALS.last = now;
-  const moving = galView(dtv || 0.05); GV.t = moving ? 1 : 0;
-  const [sx, sy] = galSize(), x = c.getContext('2d'), T = now / 1000;
-  const N = new Map(GAL.vn.map(n => [n[0], n])), opNodes = new Map(); if (s && s.opts) for (const o of s.opts) if (o.node != null) opNodes.set(o.node, o);
-  const key = c.width + '|' + GAL.hover + '|' + GV.cx.toFixed(1) + ',' + GV.cy.toFixed(1) + ',' + GV.s.toFixed(3) + '|' + (s ? (s.my || '') + JSON.stringify(s.votes || {}) + (s.opts || []).map(o => o.id + ':' + o.node).join() : '');
-  if (!GALS.st || GALS.g !== g || GALS.key !== key) { if (!GALS.st) GALS.st = document.createElement('canvas'); const st = GALS.st; if (st.width !== c.width || st.height !== c.height) { st.width = c.width; st.height = c.height; }
-    const sx2 = st.getContext('2d'); sx2.setTransform(sx, 0, 0, sy, 0, 0); galStatic(sx2, g, s || {}, N, opNodes); GALS.g = g; GALS.key = key; }
-  x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(GALS.st, 0, 0); x.setTransform(sx, 0, 0, sy, 0, 0);
-  // animated: lanes touching our location (marching dashes)
-  x.setLineDash([8, 6]); x.lineDashOffset = -T * 20; x.lineWidth = 2.5;
-  for (const [a, b] of g.e) { if (a !== g.at && b !== g.at) continue; const A = N.get(a), B = N.get(b); if (!A || !B) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed';
-    x.strokeStyle = live ? 'rgba(255,233,160,.75)' : 'rgba(120,120,120,.18)'; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
-  x.setLineDash([]);
-  { const A = N.get(g.at), B = N.get(g.src); if (A && B && g.arc !== 'peace' && g.arc !== 'peace2') { x.strokeStyle = g.arc === 'source' ? 'rgba(120,255,200,.8)' : 'rgba(255,60,220,.45)'; x.lineWidth = 2; x.setLineDash([3, 9]); x.lineDashOffset = -T * 40; x.beginPath(); x.moveTo(A[3], A[4]); x.quadraticCurveTo((A[3] + B[3]) / 2, min(A[4], B[4]) - 140, B[3], B[4]); x.stroke(); x.setLineDash([]);
-    x.fillStyle = g.arc === 'source' ? '#8fffd0' : '#ff7ae8'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText(g.arc === 'source' ? `ALL ${g.al} ALLIED FLEETS READY → CONFRONT THE SOURCE` : 'SECRET JUMP INTEL → the Source (suicide)', (A[3] + B[3]) / 2, min(A[4], B[4]) - 74); } }
-  for (const n of GAL.vn) { const [id, , kind, nx, ny, , fl] = n; if (nx < -60 || nx > 1060 || ny < -60 || ny > 680) continue; const op = opNodes.get(id), big = (kind === 'source' ? 22 : kind === 'secret' ? 15 : 11) * GV.k;
-    if (fl & 2) { x.fillStyle = '#ff5ad8'; for (let k = 0; k < 5; k++) { const a = T * 0.8 + k * 1.26; x.beginPath(); x.arc(nx + cos(a) * (big + 8), ny + sin(a) * (big + 8), 2.6, 0, TAU); x.fill(); } }
-    if (fl & 1) { x.fillStyle = (T * 3 | 0) % 2 ? '#ffb030' : '#ff5020'; x.font = 'bold 15px monospace'; x.textAlign = 'center'; x.fillText('!', nx + big + 8, ny - big); }
-    if (op) { const voted = s.my === op.id, pul = 1 + 0.18 * sin(T * 4 + id); x.strokeStyle = voted ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#ffffff'; x.lineWidth = voted ? 3.5 : 2; x.setLineDash([5, 4]); x.lineDashOffset = T * 12; x.beginPath(); x.arc(nx, ny, (big + 9) * pul, 0, TAU); x.stroke(); x.setLineDash([]); } }
-  { const A = N.get(g.at); if (A) { x.save(); x.translate(A[3], A[4] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); x.fillStyle = '#7ff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', A[3], A[4] - 42); } }
+  if (g.at !== GV.at) { GV.at = g.at; GV.sec = g.sec0; GV.mode = g.sys ? 'sys' : 'sec'; GALS.key = ''; galBar(); }
+  if (GV.mode === 'sys' && !g.sys) GV.mode = 'sec'; if (GV.sec == null || !g.sec[GV.sec]) GV.sec = g.sec0;
+  if (GV.pend) { const p = GV.pend; GV.pend = null; warpStart(p[0], p[1], p[2]); }
+  if (!force && now - GALS.last < (GV.warp ? 30 : 40)) return; GALS.last = now;
+  GAL.here = GAL.nodes.find(n => n[0] === g.at);
+  const [sx, sy] = galSize(), x = c.getContext('2d'), T = now / 1000, F = GV.mode === 'sec' ? secFit(g, GV.sec) : null;
+  if (GV.mode === 'gal') { x.setTransform(sx, 0, 0, sy, 0, 0); galLevelDraw(x, g, s || {}, T); }
+  else { const key = GV.mode + GV.sec + '|' + c.width;
+    if (!GALS.st || GALS.key !== key || GALS.g !== g) { GALS.g = g; if (!GALS.st) GALS.st = document.createElement('canvas'); const st = GALS.st; if (st.width !== c.width || st.height !== c.height) { st.width = c.width; st.height = c.height; }
+      const sx2 = st.getContext('2d'); sx2.setTransform(sx, 0, 0, sy, 0, 0); if (GV.mode === 'sys') sysStatic(sx2, g, s || {}); else secStatic(sx2, g, s || {}, F); GALS.key = key; }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(GALS.st, 0, 0); x.setTransform(sx, 0, 0, sy, 0, 0);
+    if (GV.mode === 'sys') sysDraw(x, g, s || {}, T); else secDraw(x, g, s || {}, T, F); }
+  const h = GV.hov; if (h) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(h.x, h.y, h.r * 0.8, 0, TAU); x.stroke(); }
   if (g.pr === 'jump') {   // the giant wormhole: "Do we go?"
     const cxp = 500, cyp = 300; x.save(); x.globalAlpha = 0.92; x.drawImage(glow('#9a6aff', 240), cxp - 240, cyp - 240); x.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a0 = -T * 1.4 + i * TAU / 12; x.strokeStyle = i % 2 ? 'rgba(180,130,255,.75)' : 'rgba(120,230,255,.6)'; x.lineWidth = 5; x.beginPath(); for (let q = 0; q <= 28; q++) { const f = q / 28, r = 200 * (1 - f) + 18, a = a0 + f * 4.2; q ? x.lineTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8) : x.moveTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8); } x.stroke(); }
     x.fillStyle = '#000'; x.beginPath(); x.arc(cxp, cyp, 40, 0, TAU); x.fill(); x.restore();
     x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 30px monospace'; x.fillText('DO WE GO?', cxp, cyp - 220); x.font = '13px monospace'; x.fillStyle = '#d8c8ff'; x.fillText('Peace has broken out. A gigantic wormhole has opened. The whole crew votes below.', cxp, cyp + 240);
   }
+  warpDraw(x, T); x.textAlign = 'center';
 }
 function v15Frame(dt) { for (let i = FX15.length - 1; i >= 0; i--) { FX15[i].t -= dt; if (FX15[i].t <= 0) FX15.splice(i, 1); } }
 const FX15 = [], V15DEMO = [];   // V15DEMO: test-only static enemy shots for the colour screenshot
@@ -2450,8 +2615,10 @@ function v15Event(e, s) {
   if (k === 'cleanse') { feedAdd('✔ ' + nm(e[2]) + ' is free of creatures', 'i'); return 1; }
   if (k === 'basefound') { banner('SECRET BASE FOUND<br><span style="font-size:.45em">' + nm(e[1]) + ': they are building a ' + nm(e[2]) + '. Raid it before it is armed</span>', 3.6); tone(220, 0.8, 'sawtooth', 0.08, 880); return 1; }
   if (k === 'baseraid') { banner('SECRET BASE DESTROYED<br><span style="font-size:.45em">' + nm(e[1]) + ' will never fire</span>', 3); return 1; }
-  if (k === 'bossflee') { banner('THE BOSS FLED!<br><span style="font-size:.45em">to ' + nm(e[1]) + ' · he is arming the ' + nm(e[2]) + ' and will destroy a world every mission</span>', 4.2); SFX.alarm(); return 1; }
-  if (k === 'pdestroy') { feedAdd('💥 ' + nm(e[2]) + ' was DESTROYED by the ' + nm(e[3]), 'w'); toast('💥 ' + nm(e[2]) + ' destroyed by the ' + nm(e[3]), '#f66'); noise(1.4, 0.2, 1500, 40, 'lowpass'); return 1; }
+  if (k === 'bossflee') { banner('THE BOSS FLED!<br><span style="font-size:.45em">to his base at ' + nm(e[1]) + ' · his CRUSADE begins: the ' + nm(e[2]) + ' will destroy planets and whole suns every jump until you stop him</span>', 4.4); SFX.alarm(); return 1; }
+  if (k === 'pkill') { feedAdd('💥 ' + nm(e[3]) + ' (' + nm(e[2]) + ') was shattered by the ' + nm(e[4]), 'w'); toast('💥 The crusade shattered ' + nm(e[3]), '#f66'); noise(1.2, 0.18, 1500, 40, 'lowpass'); return 1; }
+  if (k === 'warp') { GV.pend = [e[1], e[3], (GAL.gx && GAL.gx.sec && GAL.gx.sec[e[4]] && GAL.gx.sec[e[4]][1]) || 'next']; if (e[1] === 2) tone(120, 1.2, 'sawtooth', 0.05, 900); return 1; }
+  if (k === 'pdestroy') { const W_ = e[4] ? 'the whole ' + nm(e[2]) + ' system (sun and all)' : nm(e[2]); feedAdd('💥 ' + W_ + ' was DESTROYED by the ' + nm(e[3]), 'w'); toast('💥 ' + W_ + ' destroyed by the ' + nm(e[3]), '#f66'); if (e[4]) { flash = 0.25; flashC = '#ffb060'; } noise(1.4, 0.2, 1500, 40, 'lowpass'); return 1; }
   if (k === 'cannondown') { banner('SUPERWEAPON DESTROYED<br><span style="font-size:.45em">the ' + nm(e[1]) + ' is gone and the boss is beaten. Now: the Source</span>', 4); return 1; }
   if (k === 'bossdown') { banner('THE BOSS IS DEFEATED<br><span style="font-size:.45em">his secret base is already rubble. Rally the fleets for the Source</span>', 3.6); return 1; }
   if (k === 'fstand') { banner('FINAL STAND<br><span style="font-size:.45em">' + e[2] + ' allied fleets fly with you</span>', 3); return 1; }
@@ -2481,6 +2648,6 @@ ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline inse
 ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
 ASPR.aw = () => playerSprite(2);
 
-window.TSS = { get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
+window.TSS = { get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();
