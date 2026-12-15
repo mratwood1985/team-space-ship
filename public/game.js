@@ -2450,7 +2450,7 @@ function sysStatic(x, g, s) {
   for (const q of y.pl) if (q[0] === 'belt') for (let i = 0; i < 260; i++) { const a = R() * TAU, rr = q[4] * G.k * (0.94 + R() * 0.12); x.fillStyle = R() < 0.3 ? '#a89880' : '#6a6058'; const z = 0.8 + R() * 1.6; x.fillRect(G.cx + cos(a) * rr, G.cy + sin(a) * rr * G.sq, z, z); }
   if (y.dead) { x.drawImage(glow('#5a3a6a', 60), G.cx - 60, G.cy - 60); x.fillStyle = '#000'; x.beginPath(); x.arc(G.cx, G.cy, 16, 0, TAU); x.fill(); x.strokeStyle = '#a070ff'; x.lineWidth = 2; x.beginPath(); x.arc(G.cx, G.cy, 18, 0, TAU); x.stroke(); }
   else { const S = D.V17.SUNS[y.sun], rS = round(S.r * clamp(G.k * 1.4, 0.7, 1.4)), sp = sunSpr(y.sun, rS); if (y.sun2) { x.globalAlpha = 0.6; x.drawImage(glow(S.c, rS * 2.4), G.cx - rS * 2.4, G.cy - rS * 2.4); x.globalAlpha = 1; } else x.drawImage(sp, G.cx - sp.width / 2, G.cy - sp.height / 2); }
-  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${GAL.here ? GAL.here[1] : ''} system`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} planet${y.p.length === 1 ? '' : 's'}${y.dead ? ' · ☠ the sun was crushed' : ''} · sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : '?'}`);
+  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${GAL.here ? GAL.here[1] : ''} system`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} of ${y.p.length} planet${y.p.length === 1 ? '' : 's'} left${y.dead ? ' · ☠ the sun was crushed' : ''} · sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : '?'}`);
   galArc(x, g);
 }
 function sysDraw(x, g, s, T) {
@@ -2498,7 +2498,7 @@ function sysDraw(x, g, s, T) {
   // the mission info lives on the places themselves
   if (GV.dbg & 2) panels.length = 0; panels.sort((u, v) => v[3] - u[3]); const placed = [];
   for (const [op, px, py, j] of panels) { const c = panelSpr(op, j), w = c.w, h = c.h; let bx, by, best = null, bo = 1e9;
-    for (const [ox, oy] of [[18, -h - 6], [-w - 18, -h - 6], [18, 18], [-w - 18, 18], [-w / 2, -h - 22], [-w / 2, 24]]) { const cx_ = clamp(px + ox, 6, 994 - w), cy_ = clamp(py + oy, 46, 590 - h); let ov = 0; for (const r of placed) ov += max(0, min(cx_ + w, r[0] + r[2]) - max(cx_, r[0])) * max(0, min(cy_ + h, r[1] + r[3]) - max(cy_, r[1])); if (ov < bo) { bo = ov; best = [cx_, cy_]; } if (!ov) break; }
+    for (const [ox, oy] of [[18, -h - 6], [-w - 18, -h - 6], [18, 18], [-w - 18, 18], [-w / 2, -h - 22], [-w / 2, 24]]) { const cx_ = clamp(px + ox, 6, 994 - w), cy_ = clamp(py + oy, 84, 590 - h); let ov = 0; for (const r of placed) ov += max(0, min(cx_ + w, r[0] + r[2]) - max(cx_, r[0])) * max(0, min(cy_ + h, r[1] + r[3]) - max(cy_, r[1])); if (ov < bo) { bo = ov; best = [cx_, cy_]; } if (!ov) break; }
     [bx, by] = best; placed.push([bx, by, w, h]); x.drawImage(c, bx, by, w, h); hit.push({ k: 'panel', key: 'c' + op.id, id: op.id, op, x: bx + w / 2, y: by + h / 2, r: h * 0.75 }); }
   // YOU
   x.save(); x.translate(G.cx + 70, G.cy - 50 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); txt(x, 'YOU', G.cx + 70, G.cy - 60 - 3 * sin(T * 3), 'bold 10px monospace', '#7ff');

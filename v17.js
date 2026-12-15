@@ -162,6 +162,7 @@ module.exports = function install(Room, H) {
 
   // ---------------- snapshot payload: fog of war + the three map levels ----------------
   W('snapshot', function (o) {
+    this._gxJ = '';   // v17 does its own change detection (below) on the richer payload; keep v15's dedupe from hiding fog/fleet changes
     const out = o.call(this); const G = this.gal; if (!out.gx || !G) return out;
     const gx = out.gx, live = G.live || new Set([G.at]);
     gx.n = gx.n.map(r => { const n = G.nodes[r[0]], k = live.has(n.id) ? this.galTruth(n) : n.k;
