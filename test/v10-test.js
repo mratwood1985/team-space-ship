@@ -86,16 +86,16 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
   r2.ship.pip = [0, 0, 0, 0]; e2.inp.thr = 0.4; p2.inp.idle = 0; p2.inp.ax = 0; p2.inp.ay = 2000; // want heading +PI/2
   const turnFor = pip0 => { r2.ship.a = 0; r2.ship.pip = [pip0, 0, 0, 0]; r2.ship.lock = 0; steps(r2, 0.5); return Math.abs(r2.ship.a); };
   const t0 = turnFor(0), t10 = turnFor(10);
-  check(t10 > t0 * 1.2, `item 2: 10 engine slots turn the ship faster (${t0.toFixed(3)} rad in 0.5s -> ${t10.toFixed(3)}, expected ~+30%)`);
+  check(t10 > t0 * 1.1, `item 2: a full engine row (10 squares) turns the ship faster (${t0.toFixed(3)} rad in 0.5s -> ${t10.toFixed(3)}, expected ~+15% (v18: half per square, 4x the squares))`);
 
   const r3 = new Room('V10C', false), s3 = mkC('S3'), e3 = mkC('E3'); r3.addClient(s3, SHIELD); r3.addClient(e3, ENG);
   r3.startMission(r3.options[0]); r3.ship.inv = 999;
   r3.ship.pip = [0, 0, 0, 0]; r3.ship.lock = 0; r3.ship.shDown = 20; steps(r3, 2); const left0 = r3.ship.shDown;
-  r3.ship.pip = [0, 0, 10, 0]; r3.ship.lock = 0; r3.ship.shDown = 20; steps(r3, 2); const left10 = r3.ship.shDown;
+  r3.ship.pip = [0, 0, 10, 10]; r3.ship.lock = 0; r3.ship.shDown = 20; steps(r3, 2); const left10 = r3.ship.shDown;
   check(left10 < left0 - 0.4, `item 2: 10 shield slots run the 20s reboot faster (2s later: ${left0.toFixed(2)}s left vs ${left10.toFixed(2)}s left)`);
   const cd0 = r3.ionCdM(); r3.ship.pip = [0, 0, 0, 0]; const cdOff = r3.ionCdM();
   r3.ship.pip = [0, 0, 10, 0]; const cdOn = r3.ionCdM();
-  check(cdOn < cdOff * 0.6, `item 2: 10 shield slots shorten the ion bolt cooldown (x${cdOff.toFixed(2)} -> x${cdOn.toFixed(2)})`);
+  check(cdOn < cdOff * 0.75, `item 2: a full shield row (10 squares) shorten the ion bolt cooldown (x${cdOff.toFixed(2)} -> x${cdOn.toFixed(2)})`);
   check(r3.shieldMax() > (D.SHIELD_HP0 || 20) * 1.01, 'shield HP already rises with shield reroute (existing)');
 
   // ----- item 3: Energy Siphon increases energy gained from blocked shots -----

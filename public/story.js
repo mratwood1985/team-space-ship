@@ -121,7 +121,7 @@ const FINN_VAR = {
   low: ['Hull critical! Everybody say a quiet thing.', 'Hull critical! I am out of duct tape and out of ideas!', 'One more hit and we are a very short obituary. Hull critical!', 'Hull critical! Find us some cover, right now!'],
 };
 const CARE_VAR = ['Care package dropped! Hull patched and a few shiny things for you. Mireth always pay.', 'Package away! Some hull patches and a few credits. Do not spend it all at once.', 'Special delivery from the Mireth! We fixed your hull and left you a tip.'];
-const THR_TIP = 'Heads up. The engines spool up slowly, so give them a moment. The generator makes five a second. Each reroute square drains one a second. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
+const THR_TIP = 'Heads up. The engines spool up slowly, so give them a moment. The generator makes five a second. Each reroute square drains a quarter a second, and yes, you can fill all forty. Fill them all and the lights go out in about twenty seconds. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
 const out = { FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.STORY = out;
 })(typeof window !== 'undefined' ? window : globalThis);

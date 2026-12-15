@@ -25,7 +25,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
 (async () => {
   // ---------- static ----------
   check(D.VERSION >= 9, 'version is 9 or newer (' + D.VERSION + ')');
-  const RC = D.RR_CFG; check(RC.base === 5 && Math.abs(RC.base * RC.drain[5] - 5) < 1e-9 && Math.abs(RC.base * RC.drain[10] - 10) < 1e-9, `item 4 / v11: linear drain (5 slots ${(RC.base * RC.drain[5]).toFixed(1)}/s, 10 slots ${(RC.base * RC.drain[10]).toFixed(1)}/s; base gen ${RC.base}/s)`);
+  const RC = D.RR_CFG; check(RC.base === 5 && Math.abs(RC.base * RC.drain[20] - 5) < 1e-9 && Math.abs(RC.base * RC.drain[40] - 10) < 1e-9, `item 4 / v11 / v18: linear drain (20 squares ${(RC.base * RC.drain[20]).toFixed(1)}/s, 40 squares ${(RC.base * RC.drain[40]).toFixed(1)}/s; base gen ${RC.base}/s)`);
   check(D.HAZ.rad.dps >= 1.2, `item 3: radiation hull damage ${D.HAZ.rad.dps}/s (v8: 0.6)`);
   for (const t of ['pilot', 'engineer', 'shield', 'repair']) {
     const S = D.PORT_SLOTS[t], all = S.flat();

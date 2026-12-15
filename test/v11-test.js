@@ -17,7 +17,7 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
 (async () => {
   check(D.VERSION >= 11, 'VERSION 11+ (' + D.VERSION + ')');
   const RC = D.RR_CFG;
-  check(RC.base === 5 && RC.drain.every((v, i) => Math.abs(RC.base * v - i) < 1e-9), `item 1: generator 5/s, each of ${RC.max} squares drains exactly 1/s`);
+  check(RC.base === 5 && RC.drain.every((v, i) => Math.abs(RC.base * v - i * RC.sq) < 1e-9), `item 1 / v18: generator 5/s, each of ${RC.max} squares drains exactly ${RC.sq}/s`);
   const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const story = fs.readFileSync(path.join(__dirname, '../public/story.js'), 'utf8');
@@ -78,13 +78,13 @@ const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.ste
 
   r.ship.pip = [4, 0, 0, 0]; r.calcStats();
   const rd4 = r.snapshot().sh.rd;
-  check(Math.abs(rd4 - 4) < 0.3, `item 1: 4 filled squares drain ${rd4}/s (want 4)`);
+  check(Math.abs(rd4 - 4 * D.RR_CFG.sq) < 0.3, `item 1: 4 filled squares drain ${rd4}/s (want ${4 * D.RR_CFG.sq}, v18)`);
 
   e.inp.thr = 1; steps(r, 4);
   const dFull = r.thrDrain();
   check(Math.abs(dFull - 2) < 0.15, `item 1: full throttle drain ${dFull.toFixed(2)}/s (want 2)`);
 
-  r.ship.pip = [10, 0, 0, 0]; r.ship.lock = 0; r.ship.thr = 1; e.inp.thr = 1; steps(r, 5);
+  r.ship.pip = [10, 0, 0, 0]; r.ship.en = r.ship.em; r.ship.lock = 0; r.ship.thr = 1; e.inp.thr = 1; steps(r, 5);
   check(r.ship.spd > 300, `item 3: ship reaches high speed (${Math.round(r.ship.spd)}, start cap 400)`);
 
   // tree: buy all in a row, later row locked

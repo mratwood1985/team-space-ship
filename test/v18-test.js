@@ -20,6 +20,20 @@ SECT.bugs = async () => {
   check(!/l\[1\]\.length <= ST\.VOICE_MAX/.test(gjs) && /if \(!buf \|\| !A\.ctx\) \{ vSpeak\(text, who\); return; \}/.test(gjs), '1: no length gate on cutscene voices; a missing clip falls back to speech synthesis');
   check(/szarkath: \[0\.\d+, 0\.8\d?\]/.test(gjs), '1: speech fallback has per-character pitch/rate (Szarkath deep + slow)');
 };
+// ---- 2. engineer: 40 reroute squares, all fillable at once ----
+const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.step(); };
+SECT.eng = async () => {
+  const RC = D.RR_CFG; check(RC.max === 40 && RC.row === 10 && Math.abs(RC.base * RC.drain[40] - 10) < 1e-9, `2: ${RC.max} engineer squares (10 per row), 40 drain ${RC.base * RC.drain[40]}/s vs generator ${RC.base}/s (x${RC.regenCap} upgraded)`);
+  const r = mk(); r.startMission(r.options[0]); r.enemies = []; const s = r.ship; s.inv = 999; s.pip = [0, 0, 0, 0]; s.lock = 0; s.en = s.em;
+  for (let i = 0; i < 48; i++) r.act(3, 'u' + (1 + i % 4));
+  check(s.pip.every(v => v === 10) && r.rrUsed() === 40, `2: all 40 squares filled at once: ${JSON.stringify(s.pip)}`);
+  const sp0 = r.pipF(0); check(sp0 > 1.1 && r.pipF(1) > 1.35, `2: full rows: speed x${sp0.toFixed(3)}, fire rate x${r.pipF(1).toFixed(3)} (2x the old 10-square max)`);
+  const sn = r.snapshot().sh, last = s.em / (sn.rd - sn.rg); check(Math.abs(sn.rd - 10) < 0.3 && last >= 12 && last <= 30, `2: all 40 drain ${sn.rd}/s (gen ${sn.rg}/s): ~${last.toFixed(0)}s from full power before the lockout (a burst, not instant)`);
+  // bot engineer uses many squares when power is high
+  const r2 = mk(); r2.startMission(r2.options[0]); r2.ship.inv = 999; r2.ship.en = r2.ship.em; r2.ship.lock = 0; let mx = 0; for (let i = 0; i < 90; i++) { r2.step(); mx = Math.max(mx, r2.rrUsed()); }
+  check(mx >= 10, `2: the bot engineer fills up to ${mx} squares at full power`);
+  check(/40 squares/.test(gjs) && /all 40 can be filled/.test(gjs), '2: the engineer panel and help explain 40 squares');
+};
 module.exports = SECT;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();

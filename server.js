@@ -526,7 +526,7 @@ class Room {
     if (i === ENG && this.up(ENG)) {   // v5: u1-u4 add a slot to an option, d1-d4 remove one, z clears (max 10 in total)
       const P = s.pip, k = +a[1] - 1;
       if (a === 'z') { s.pip = [0, 0, 0, 0]; this.ev('pip'); return; }
-      if (a[0] === 'u' && k >= 0 && k < 4 && this.rrUsed() < RR_CFG.max && P[k] < RR_CFG.max) { P[k]++; this.ev('pip'); }
+      if (a[0] === 'u' && k >= 0 && k < 4 && this.rrUsed() < RR_CFG.max && P[k] < RR_CFG.row) { P[k]++; this.ev('pip'); }
       else if (a[0] === 'd' && k >= 0 && k < 4 && P[k] > 0) { P[k]--; this.ev('pip'); }
     }
   }
@@ -1259,13 +1259,13 @@ class Room {
       const travel = M.type === 'hostages' || M.type === 'escort' || n === 0;
       b.thr = M.type === 'passengers' ? (n === 0 ? 0.6 : 0.5) : travel ? 1 : 0.7;
       // rerouting: spend only what the generator can sustain; shield first when it is down, then repairs, guns in a fight, engines when travelling
-      const E = s.en / s.em, budget = s.lock > 0 ? 0 : E > 0.8 ? 4 : E > 0.55 ? 3 : E > 0.3 ? 2 : E > 0.12 ? 1 : 0;
+      const E = s.en / s.em, budget = 4 * (s.lock > 0 ? 0 : E > 0.8 ? 4 : E > 0.55 ? 3 : E > 0.3 ? 2 : E > 0.12 ? 1 : 0);   // v18: 4x the squares at 1/4 the drain
       const want = [0, 0, 0, 0]; let left = budget; const give = (k, v) => { const g = min(v, left); want[k] += g; left -= g; };
-      if (s.shDown > 0 && this.up(SHIELD)) give(2, 3);
-      if (s.sec.some(c => c.dn) || s.hull < s.hm * 0.6) give(3, 2);
-      if (n >= 1) give(1, 3); else give(0, 3);
-      give(n >= 1 ? 0 : 1, 2);
-      if (this.t - (this.lastPip || 0) > 0.45) {
+      if (s.shDown > 0 && this.up(SHIELD)) give(2, 10);
+      if (s.sec.some(c => c.dn) || s.hull < s.hm * 0.6) give(3, 8);
+      if (n >= 1) give(1, 10); else give(0, 10);
+      give(n >= 1 ? 0 : 1, 8); give(2, 6);
+      if (this.t - (this.lastPip || 0) > 0.15) {
         let k = -1; for (let q = 0; q < 4; q++) if (s.pip[q] > want[q] && (k < 0 || s.pip[q] - want[q] > s.pip[k] - want[k])) k = q;
         if (k >= 0) { seat.bacts.push('d' + (k + 1)); this.lastPip = this.t; }
         else if (this.rrUsed() < RR_CFG.max) { for (let q = 0; q < 4; q++) if (s.pip[q] < want[q]) { seat.bacts.push('u' + (q + 1)); this.lastPip = this.t; break; } }

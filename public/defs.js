@@ -7,9 +7,12 @@ const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on miss
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
 const MONEY_MULT = 1.1;                   // v5: about 10% more credits for everyone
 // v5 power rerouting (Engineer): 10 slots in total over 4 options. Drain per second = base * DRAIN[slots used]; the generator regenerates `base` per second at the start (= exactly 1 slot).
-// v11: generator makes `base` energy/s; each filled square drains exactly 1/s (base * drain[n] = n). Throttle drain is separate (max 2/s).
-const RR_CFG = { max: 10, base: 5.0, drain: [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0], regenCap: 3.0, lock: 20, lockThr: 0.25,
-  eng: 0.0225, acc: 0.12, turn: 0.03, wpn: 0.075, shd: 0.15, rep: 0.045, shHp: 0.15, shDr: 0.05, ion: 0.06 };   // v10: turn = pilot turn rate per engine slot; ion = ion-bolt recharge per shield slot
+// v11: generator makes `base` energy/s; each filled square drains a fixed amount (v18: 0.25/s). Throttle drain is separate (max 2/s).
+// v18: 40 squares (4 rows x 10), all of them can be filled at once. Each square drains 0.25/s (40 = 10/s: the base generator holds 20 squares, a fully upgraded one holds all 40)
+//   and gives half the old per-square effect, so 20 squares = the old 10-square maximum and all 40 = twice that.
+const RR_ROW = 10, RR_SQ = 0.25;
+const RR_CFG = { max: 40, row: RR_ROW, sq: RR_SQ, base: 5.0, drain: Array.from({ length: 41 }, (_, i) => i * RR_SQ / 5), regenCap: 3.0, lock: 20, lockThr: 0.25,
+  eng: 0.01125, acc: 0.06, turn: 0.015, wpn: 0.0375, shd: 0.075, rep: 0.0225, shHp: 0.075, shDr: 0.025, ion: 0.03 };   // v10: turn = pilot turn rate per engine slot; ion = ion-bolt recharge per shield slot
    // shd = recharge speed per slot; shHp = +max shield HP per slot; shDr = shield damage reduction per slot
 const RR_NAMES = ['ENGINES', 'WEAPONS', 'SHIELDS', 'REPAIR'];
 const ION_STUN = 3, ION_COST = 1.5, ION_CD = 7;   // v7: stun seconds; shield-player ion bolt: shield HP it costs, cooldown
