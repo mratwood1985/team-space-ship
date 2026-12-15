@@ -52,5 +52,30 @@ const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1
     check(!bad && pk + sk === 10 && L.some(e => e[0] === 'pkill' || e[0] === 'pdestroy'), `4: the crusade destroys a planet (${pk}) or a whole sun with its system (${sk}) every turn`);
     const r2 = mk(); r2.galJump(); const G2 = r2.gal; G2.bd = 1; G2.at = G2.nodes[G2.base].adj[0]; win(r2, { id: 'y', kind: 'main', type: 'finale2', level: 9, diff: 2, planet: G2.nodes[G2.base].pl, node: G2.at, mod: 'none' });
     check(G2.arc === 'cannon' && G2.rebuilt, '4: galaxy II too: the Empress flees to her Sun Crusher forge'); let s2 = 0; for (let i = 0; i < 8; i++) r2.galTurn(); check((G2.sk || 0) >= (G2.pk || 0), `4: the Sun Crusher mostly crushes whole suns (${G2.sk || 0} systems, ${G2.pk || 0} planets)`); }
+  // ---- 5. live client: three map levels ----
+  try {
+    const puppeteer = require('puppeteer-core'); const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+    const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); await p.setViewport({ width: 1366, height: 768 });
+    await p.goto(BASE + '/?room=V17T' + Math.floor(Math.random() * 9000)); await p.waitForSelector('#prefroles [data-r="0"]'); await p.click('#prefroles [data-r="0"]'); await p.click('#go'); await sleep(1500);
+    await p.evaluate(() => TSS.send({ t: 'start' })); await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'intro', { timeout: 20000 }); await p.evaluate(() => TSS.send({ t: 'ready', v: 1 }));
+    await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'map' && TSS.v15.GAL.gx, { timeout: 20000 }); await sleep(1800);
+    const A = await p.evaluate(() => { const V = TSS.v15, g = V.GAL.gx, o = TSS.snap.opts, on = V.mapOps(g, o); return { mode: V.GV.mode, places: V.GV.hit.filter(h => h.k === 'place').length, gates: V.GV.hit.filter(h => h.k === 'gate').length, opsOn: V.GV.hit.filter(h => h.op).length, all: o.every(q => on.has(q.id)), cards: getComputedStyle(document.getElementById('mcards')).display, pf: V.PF.size, sys: !!g.sys }; });
+    check(A.mode === 'sys' && A.sys && A.places >= 2 && A.gates >= 1 && A.pf >= 1, `5: the map opens on the STAR SYSTEM (${A.places} places, ${A.gates} jump gates, ${A.pf} planet sprites rendered)`);
+    check(A.all && A.cards === 'none' && A.opsOn >= 2, `5: every mission sits on a place or gate with its info there (card row hidden: ${A.cards})`);
+    const key = async k => { await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.press(k); await sleep(400); return p.evaluate(() => TSS.v15.GV.mode); };
+    const m1 = await key('z'), h1 = await p.evaluate(() => TSS.v15.GV.hit.filter(h => h.k === 'node').length), m2 = await key('z'), h2 = await p.evaluate(() => ({ s: TSS.v15.GV.hit.filter(h => h.k === 'sector').length, n: TSS.v15.GAL.gx.sec.length })), m3 = await key('x'), m4 = await key('x');
+    check(m1 === 'sec' && h1 >= 2 && m2 === 'gal' && h2.s === h2.n && m3 === 'sec' && m4 === 'sys', `5: Z zooms out system -> sector (${h1} sites) -> galaxy (${h2.s} sectors), X zooms back in`);
+    const fog = await p.evaluate(() => { const g = TSS.v15.GAL.gx; return { unk: g.n.filter(n => n[2] === 'unk').length, dark: g.sec.filter(s => !s[5]).length, q: !!g.q, txt: document.getElementById('galtip').textContent + document.getElementById('map').textContent }; });
+    check(fog.unk > 0 && fog.dark > 0 && fog.q && !/secret base/i.test(fog.txt), `5: unexplored space is dark (${fog.unk} locations, ${fog.dark} sectors); the hidden base is only a "?" (no text)`);
+    await p.evaluate(() => TSS.v15.galLevel('gal', true)); await sleep(300); const r0 = await p.evaluate(() => TSS.v15.GV.hit.map(h => h.x.toFixed(1)).join()); await sleep(1500); const r1 = await p.evaluate(() => TSS.v15.GV.hit.map(h => h.x.toFixed(1)).join());
+    check(r0 !== r1, '5: the galaxy slowly rotates (sector markers move with it)');
+    await p.evaluate(() => TSS.v15.galLevel('sys', true)); await sleep(400);
+    await p.evaluate(() => TSS.v15.warpStart(2, 'Test Reach', 'Test')); await sleep(500); check(await p.evaluate(() => !!TSS.v15.GV.warp), '5: hyperjump warp transition plays'); await sleep(2000); check(await p.evaluate(() => !TSS.v15.GV.warp), '5: ...and ends by itself (short)');
+    const loc = await p.evaluate(() => { const o = TSS.snap.opts.find(q => q.local); return o && o.id; });
+    if (loc) { await p.evaluate(id => { const q = TSS.v15.galPt(id), c = document.getElementById('galaxy'); const ev = t => c.dispatchEvent(new MouseEvent(t, { clientX: q.x, clientY: q.y, bubbles: true })); ev('mousemove'); ev('click'); }, loc); await sleep(600);
+      check(await p.evaluate(id => TSS.snap.my === id || TSS.snap.ph !== 'map', loc), '5: clicking a place in the system votes for its local mission');
+      check(await p.evaluate(() => /click to vote|your vote/.test(document.getElementById('galtip').textContent)), '5: hovering a place shows its full mission card'); }
+    check(errs.length === 0, '5: no page errors' + (errs.length ? ': ' + errs.join(' | ') : '')); await b.close();
+  } catch (e) { check(false, 'live client: ' + e.message); }
   console.log(ok ? 'ALL V17 TESTS PASSED' : 'SOME V17 TESTS FAILED'); process.exit(ok ? 0 : 1);
 })();
