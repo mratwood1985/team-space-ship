@@ -1,7 +1,7 @@
 // Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 16;
+const VERSION = 17;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
@@ -475,6 +475,21 @@ const V15 = {
     { name: 'The Sylith Expanse', foe: 'the Sylith Hive-Empire', boss: "Empress Vyx'tal", species: 'Sylith (insectoid crystal)', weapon: 'Sun Crusher', wkind: 'sun', N: 30 }],
   G2_HP: 1.5, G2_EN: 1.3, G2_LV: 3, DISC_P: 0.55, SPREAD_P: 0.3, BOSS2_AT: 8
 };
+// v17: three map levels (galaxy -> sector -> star system). Suns, planets with their own orbit/spin/tilt, fleets that move every turn.
+const V17 = {
+  SYS_KINDS: ['haven', 'planet', 'sun', 'mine', 'belt', 'outpost', 'secret', 'source'],          // these locations are solar systems
+  SUNS: { yellow: { n: 'Yellow star', c: '#ffd24a', c2: '#fff3b0', r: 34, w: 30 }, orange: { n: 'Orange dwarf', c: '#ff9a3a', c2: '#ffd8a0', r: 28, w: 18 },
+    red: { n: 'Red dwarf', c: '#ff5a3a', c2: '#ffb090', r: 22, w: 20 }, blue: { n: 'Blue giant', c: '#7ab8ff', c2: '#e8f4ff', r: 48, w: 8 },
+    white: { n: 'White dwarf', c: '#e8f0ff', c2: '#ffffff', r: 14, w: 8 }, binary: { n: 'Binary stars', c: '#ffc04a', c2: '#fff0c0', r: 24, w: 10 },
+    redgiant: { n: 'Red giant', c: '#ff6a40', c2: '#ffc090', r: 58, w: 6 } },
+  // planet types: [weight, min size, max size, ring chance]
+  PTYPES: { rocky: [16, 7, 12, 0], ice: [10, 7, 13, 0.05], lava: [8, 7, 12, 0], ocean: [9, 9, 14, 0], desert: [9, 8, 13, 0], toxic: [6, 8, 13, 0], jungle: [6, 9, 14, 0],
+    gas: [12, 20, 30, 0.35], ringed: [6, 18, 26, 1], storm: [6, 17, 26, 0.2], dwarf: [8, 4, 6, 0], moon: [4, 5, 7, 0], city: [3, 9, 13, 0] },
+  PLACE_TYPES: { planet: 'planet', belt: 'belt', station: 'station', convoy: 'convoy', mine: 'mine', outpost: 'outpost', haven: 'haven' },
+  RAID_EARLY: { lv: 5, dmul: 1.35, emul: 1.35 },   // raiding the hidden base before that galaxy's final boss falls: almost beatable, lots of challenge
+  RAID_LATE: { lv: 1, diff: 2 },                     // after the boss fled there: beatable with a little challenge
+  KFLEET: 0.22, KSTR: [3, 6], REINF: 3
+};
 MTYPES.jump = { n: 'The Great Wormhole', d: 'Peace has broken out. A gigantic wormhole has opened to another galaxy. Do we go?', adv: 1, v13: 1 };
 MTYPES.stay = { n: 'Stay and keep the peace', d: 'Stay in this galaxy for now. The wormhole will still be there.', adv: 1, v13: 1 };
 MTYPES.cannonbase = { n: 'Raid the Secret Base', d: 'The Kingdom is researching a planet-destroying weapon here. Destroy the prototype before it is ever armed', adv: 1, v13: 1 };
@@ -497,7 +512,7 @@ ETYPES.forEach(T => {
 });
 const TREE_SHAPE = [5, 4, 3, 3, 3];
 
-const out = { V13, V15, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
+const out = { V13, V15, V17, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
   PU_DBL, GUN5, portUps, GEO, secIdx, FX, fxText, ABIL, INNATE, TREES, pyrAllowed, treeStats, infCap, BOT_PORTS, BOT_PATH, DIFFS, MTYPES, WEAP, ETYPES, PLANET_A, PLANET_B, PLANET_C, PLANET_K };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.DEFS = out;
 })(this);

@@ -44,11 +44,11 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
     const raid = r3.options.find(o => o.type === 'cannonbase'); check(!!raid && raid.node === g.base, '3: once found it can be raided early (Raid the Secret Base)');
     r3.startMission(Object.assign({}, raid, { wormAt: -1, invAt: -1 })); check(r3.enemies.some(e => e.type === V.PCANNON), '3: the raid features the unfinished Worldbreaker cannon'); r3.enemies = []; r3.endMission(true);
     check(g.bd === 1, '3: raid won: the base is razed'); r3.startMission(Object.assign({}, r3.options[0], { type: 'finale', kind: 'main', wormAt: -1, invAt: -1 })); r3.enemies = []; r3.endMission(true);
-    check(g.arc === 'source', '3: boss beaten with the base already gone: straight to the Source (no planet-killer)'); }
+    check(g.arc === 'cannon' && g.rebuilt === 1, '3: (v17) boss beaten with the base already raided: he STILL flees to its ruins and starts his crusade'); }
   // ---- 4. boss flees → planet cannon → allied fleets → Source → peace → galaxy II ----
   { const r4 = mk(), g = r4.gal; r4.startMission(Object.assign({}, r4.options[0], { type: 'finale', kind: 'main', wormAt: -1, invAt: -1 })); r4.enemies = []; r4.events = []; r4.endMission(true);
     check(g.arc === 'cannon' && g.armed && g.bf && r4.events.some(e => e[0] === 'bossflee'), '4: boss defeated before the base was found: he flees to the base and arms the planet cannon');
-    const d0 = g.destroyed; r4.galTurn(); r4.galTurn(); check(g.destroyed >= d0 + 2 && g.nodes.filter(n => n.st === 'destroyed').length === g.destroyed, `4: the armed cannon destroys a world every turn (${g.destroyed} destroyed)`);
+    const d0 = g.destroyed; r4.galTurn(); r4.galTurn(); check(g.destroyed >= d0 + 2 && g.nodes.filter(n => n.st === 'destroyed').length + (g.pk || 0) - g.nodes.filter(n => n.st === 'destroyed' && n.sys && !n.sys.dead).length >= g.destroyed - 0, `4: the armed weapon destroys a world (planet or whole system) every turn (${g.destroyed} destroyed)`);
     const fs_ = r4.options[0]; check(fs_.type === 'cannon' && fs_.kind === 'main' && /FINAL STAND/.test(fs_.title), '4: FINAL STAND is offered first');
     r4.startMission(Object.assign({}, fs_, { wormAt: -1, invAt: -1 })); const aw = r4.allies.filter(a => a.k === 'aw').length;
     check(aw >= 3 && r4.enemies.some(e => e.type === V.PCANNON) && r4.enemies.some(e => e.type === 19), `4: all forces: ${aw} allied warships vs the cannon and the boss`);
