@@ -105,6 +105,14 @@ const INTRO = [
   ['ember', 'At whatever aims at us first.'],
   ['cmd', 'Hostile movement near first contact. Pick a target and go.'],
 ];
+// v18: one-time callouts (per session) that explain what is happening to the ship; voiced as co_<key>
+const CALLOUTS = {
+  pearl: ['ophelia', 'Pearl shields! Lasers just bounce off that shine. Only bombs, missiles and ion cannons crack them. I did put this in my report.'],
+  bite: ['finn', 'Those black chunks on the hull? Bite marks. Something is eating our ship. Shoot the biters off; I patch the holes once the hull is above seventy percent.'],
+  potato: ['finn', 'A space potato has latched onto the hull and is chewing. Shoot it off, it lets go after a good thumping. Yes, I said that sentence out loud.'],
+  tongue: ['boomer', 'Tongue grapple! A creature has its tongue on us and is reeling us in. Shoot the creature or the tongue to cut free, mate.'],
+};
+const CALLOUT_TOAST = { pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
 // v8: the pilot explains each hazard zone only the first time a run meets it
 const ZONE_LINES = {
   rad: 'Heads up! That green haze is a radioactive cloud. It burns the hull for as long as we sit in it. Cross it fast, or go around.',
@@ -122,6 +130,6 @@ const FINN_VAR = {
 };
 const CARE_VAR = ['Care package dropped! Hull patched and a few shiny things for you. Mireth always pay.', 'Package away! Some hull patches and a few credits. Do not spend it all at once.', 'Special delivery from the Mireth! We fixed your hull and left you a tip.'];
 const THR_TIP = 'Heads up. The engines spool up slowly, so give them a moment. The generator makes five a second. Each reroute square drains a quarter a second, and yes, you can fill all forty. Fill them all and the lights go out in about twenty seconds. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
-const out = { FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
+const out = { CALLOUTS, CALLOUT_TOAST, FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.STORY = out;
 })(typeof window !== 'undefined' ? window : globalThis);

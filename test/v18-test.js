@@ -34,6 +34,20 @@ SECT.eng = async () => {
   check(mx >= 10, `2: the bot engineer fills up to ${mx} squares at full power`);
   check(/40 squares/.test(gjs) && /all 40 can be filled/.test(gjs), '2: the engineer panel and help explain 40 squares');
 };
+// ---- 3. what is stuck to the hull + pearl shields ----
+SECT.callouts = async () => {
+  for (const k of ['pearl', 'bite', 'potato', 'tongue']) check(ST.CALLOUTS[k] && VIDX['co_' + k] && fs.existsSync(path.join(VDIR, 'co_' + k + '.mp3')), `3: voiced callout '${k}' (${ST.CALLOUTS[k] && ST.CALLOUTS[k][0]}): "${ST.CALLOUTS[k] && ST.CALLOUTS[k][1].slice(0, 60)}..."`);
+  check(/bombs, missiles and ion cannons/.test(ST.CALLOUTS.pearl[1]) && /lasers/i.test(ST.CALLOUTS.pearl[1]), '3: pearl callout says only bombs, missiles and ion cannons break the shield');
+  check(/if \(k === 'rfl'\) callout\('pearl'\)/.test(gjs) && /now - CO\.last\[key\] > 40000/.test(gjs), '3: lasers on a pearl shield -> callout once per session, then a reminder toast at most every 40 s');
+  check(/POTATO EATING HULL/.test(gjs) && /TONGUE GRAPPLE · SHOOT TO CUT FREE/.test(gjs) && /PEARL SHIELD · bombs \/ missiles \/ ion/.test(gjs), '3: in-world labels on latched potatoes, tongue grapples and pearl shields');
+  const V = D.V15 || {}; const r = mk(); r.startMission(r.options[0]); r.enemies = []; const s = r.ship; s.inv = 999;
+  const pt = D.ETYPES.findIndex(t => t.id === 'prism'), e = r.addEnemy(pt, s.x + 400, s.y, 5, 'dom', true); e.sh = e.shm; const sh0 = e.sh;
+  r.damageEnemy(e, -1, 5); check(e.sh === sh0, '3: a laser hit leaves the pearl shield intact');
+  r.ionEnemy(e, { x: e.x, y: e.y }); check(e.sh < sh0, `3: an ion bolt now cracks the pearl shield (${sh0} -> ${e.sh})`);
+  s.bites = [[1, 1, 5], [2, 2, 5], [3, 3, 5]]; s.hull = s.hm; steps(r, 7.5); check(s.bites.length === 2, `3: the repair crew patches a bite hole every 7 s while the hull is above 70% (${s.bites.length} left)`);
+  const sl = [0, 1, 2, 3, 4, 5, 6, 7].find(k => { const A = r.abilityOf(2, k); return A && A[0] === 'weld'; }); r.seats[2].cd.weld = 0; s.task.i = 0; r.useAbility(2, sl);
+  check(s.bites.length === 1, `3: Spot Weld patches a bite hole at once (${s.bites.length} left)`);
+};
 module.exports = SECT;
 if (require.main === module) (async () => {
   for (const k of Object.keys(SECT)) await SECT[k]();

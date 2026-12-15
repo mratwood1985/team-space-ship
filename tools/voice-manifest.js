@@ -16,4 +16,5 @@ S.CMD_INTRO.forEach((t, i) => L.push({ id: 'ci_lt' + i, who: 'lt', text: t })); 
 for (const [id, who, text] of S.csLines()) L.push({ id, who, text: dots(text) });   // v18: every cutscene line (long ones too)
 S.CAT_COMMS.forEach((c, i) => L.push({ id: 'cat' + i, who: c[0], text: c[1] }));
 S.CARE_VAR.forEach((t, i) => L.push({ id: 'cat_care_' + i, who: 'tavi', text: t }));
+for (const k in S.CALLOUTS || {}) L.push({ id: 'co_' + k, who: S.CALLOUTS[k][0], text: S.CALLOUTS[k][1] });   // v18
 console.log(JSON.stringify(L));

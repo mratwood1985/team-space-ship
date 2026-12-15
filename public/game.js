@@ -514,7 +514,7 @@ function processEvents(s) {   // v14: every event runs inside its sound-variant 
 }
 function processEvent1(e, s) {
   {
-    const k = e[0]; if (v7Event(e, s) || v8Event(e, s) || v13Event(e, s) || v15Event(e, s)) return;
+    const k = e[0]; v18Event(e, s); if (v7Event(e, s) || v8Event(e, s) || v13Event(e, s) || v15Event(e, s)) return;
     if (k === 'b') { bolts.set(e[1], { x: e[2], y: e[3], vx: e[4], vy: e[5], kind: e[6], life: e[7] }); SFX.laser(e[6], e[2]); if (e[6] !== 4) P({ k: 2, x: e[2], y: e[3], life: e[6] === 5 ? 0.14 : 0.06, max: e[6] === 5 ? 0.14 : 0.06, r: e[6] === 5 ? 34 : 10, c: e[6] === 3 ? PORT_ORANGE : e[6] === 5 ? '#ff7af5' : e[6] === 2 || e[6] === 7 ? PILOT_YEL : PLAYER_RED }); }
     else if (k === 'x') { const b = bolts.get(e[1]); if (b) { sparks(b.x, b.y, 4, '#ff8a60', 140, 0.25, 1.5); bolts.delete(e[1]); } }
     else if (k === 'ef') { P({ k: 2, x: e[1], y: e[2], life: e[4] ? 0.25 : 0.08, max: e[4] ? 0.25 : 0.08, r: e[4] ? 30 : 12, c: ENEMY_GREEN }); SFX.elaser(e[3], e[1], e[4]); }
@@ -1885,7 +1885,7 @@ function v13DrawEnemy(e, T, x, y, a, Tt) {
       for (const s of [-1, 1]) { cx.fillStyle = '#fff6c0'; cx.beginPath(); cx.arc(r * 0.45, s * r * 0.25, 7, 0, TAU); cx.fill(); cx.fillStyle = '#200'; cx.beginPath(); cx.arc(r * 0.52, s * r * 0.25, 3.5, 0, TAU); cx.fill(); }
       cx.strokeStyle = '#3a1a10'; cx.lineWidth = 3; cx.beginPath(); cx.arc(r * 0.8, 0, r * 0.3, -1, 1); cx.stroke(); }
     else { const bl = (T * 0.4 + e[0] * 0.13) % 1; if (bl > 0.96) { for (const s of [-1, 1]) { cx.fillStyle = 'rgba(255,240,180,.5)'; cx.fillRect(r * 0.4, s * r * 0.25 - 1, 8, 2); } } }
-    cx.restore(); if (!(fl & 4)) vxAccent(vxEnt('potato', e[0]), x, y, r * 1.15, T, '#ffcf70', 0.35); if (fl & 8) { cx.drawImage(glow('#ffb060', 30), x - 30, y - 30); if (random() < 0.3) sparks(x, y, 2, '#ffcf70', 90, 0.3, 1.5); }
+    cx.restore(); if (!(fl & 4)) vxAccent(vxEnt('potato', e[0]), x, y, r * 1.15, T, '#ffcf70', 0.35); if (fl & 8) { cx.drawImage(glow('#ffb060', 30), x - 30, y - 30); if (random() < 0.3) sparks(x, y, 2, '#ffcf70', 90, 0.3, 1.5);  v18Label(x, y - r - 14, '🥔 POTATO EATING HULL · SHOOT IT OFF', '#ffcf70'); }
     if (!(fl & 4) && X[4] < 1) hpBar(x, y - r - 10, r * 1.6, X[4], '#fc6');
     return true;
   }
@@ -1893,7 +1893,7 @@ function v13DrawEnemy(e, T, x, y, a, Tt) {
     const col = raceCol(lastSnap, X[1]), r = Tt.r;
     if (t === 34) { const p = 1 + 0.05 * sin(T * 3 + e[0]); cx.drawImage(glow(col, r * 1.6), x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2); cx.fillStyle = '#2a1424'; cx.beginPath(); for (let q = 0; q <= 16; q++) { const aa = q / 16 * TAU, rr = r * p * (0.85 + 0.15 * sin(aa * 5 + T)); q ? cx.lineTo(x + cos(aa) * rr, y + sin(aa) * rr) : cx.moveTo(x + cos(aa) * rr, y + sin(aa) * rr); } cx.fill(); cx.strokeStyle = col; cx.lineWidth = 4; cx.stroke();
       for (let i = 0; i < 7; i++) { const aa = i * 0.9 + e[0], d = r * 0.5; cx.fillStyle = col; cx.globalAlpha = 0.5 + 0.5 * sin(T * 4 + i); cx.beginPath(); cx.arc(x + cos(aa) * d, y + sin(aa) * d, 10, 0, TAU); cx.fill(); } cx.globalAlpha = 1; hpBar(x, y - r - 16, r * 1.6, e[5], col); cx.fillStyle = col; cx.font = 'bold 13px monospace'; cx.textAlign = 'center'; cx.fillText('HIVE', x, y - r - 22); return true; }
-    const tq = X[3]; if (tq) { const ex = x + cos(a) * tq[0], ey = y + sin(a) * tq[0]; cx.strokeStyle = '#ff7fb0'; cx.lineWidth = 7; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x + cos(a) * r * 0.7, y + sin(a) * r * 0.7); cx.quadraticCurveTo(x + cos(a) * tq[0] * 0.5 + sin(T * 20) * 10, y + sin(a) * tq[0] * 0.5 + cos(T * 20) * 10, ex, ey); cx.stroke(); cx.strokeStyle = '#ffd0e0'; cx.lineWidth = 2; cx.stroke(); cx.lineCap = 'butt'; cx.fillStyle = '#ff4f8f'; cx.beginPath(); cx.arc(ex, ey, tq[1] ? 11 : 8, 0, TAU); cx.fill(); }
+    const tq = X[3]; if (tq) { const ex = x + cos(a) * tq[0], ey = y + sin(a) * tq[0]; cx.strokeStyle = '#ff7fb0'; cx.lineWidth = 7; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x + cos(a) * r * 0.7, y + sin(a) * r * 0.7); cx.quadraticCurveTo(x + cos(a) * tq[0] * 0.5 + sin(T * 20) * 10, y + sin(a) * tq[0] * 0.5 + cos(T * 20) * 10, ex, ey); cx.stroke(); cx.strokeStyle = '#ffd0e0'; cx.lineWidth = 2; cx.stroke(); cx.lineCap = 'butt'; cx.fillStyle = '#ff4f8f'; cx.beginPath(); cx.arc(ex, ey, tq[1] ? 11 : 8, 0, TAU); cx.fill();  if (tq[1]) v18Label(x, y - r - 14, '👅 TONGUE GRAPPLE · SHOOT TO CUT FREE', '#ff9fc0'); }
     cx.save(); cx.translate(x, y); cx.rotate(a); cx.fillStyle = col; cx.beginPath(); cx.ellipse(-r * 0.1, 0, r, r * 0.75, 0, 0, TAU); cx.fill(); cx.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 5; i++) { cx.beginPath(); cx.arc(-r * 0.6 + i * r * 0.25, (i % 2 ? 1 : -1) * r * 0.35, r * 0.12, 0, TAU); cx.fill(); }
     const mo = 0.35 + 0.25 * (tq ? 1 : sin(T * 6 + e[0]) * 0.5 + 0.5); cx.fillStyle = '#300814'; cx.beginPath(); cx.moveTo(r * 0.95, 0); cx.arc(r * 0.55, 0, r * 0.42, -mo, mo); cx.closePath(); cx.fill(); cx.fillStyle = '#fff'; for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { cx.beginPath(); cx.moveTo(r * (0.62 + q * 0.12), s * r * 0.22); cx.lineTo(r * (0.68 + q * 0.12), s * r * 0.08); cx.lineTo(r * (0.74 + q * 0.12), s * r * 0.22); cx.fill(); }
     for (const s of [-1, 1]) { cx.fillStyle = '#ffffa0'; cx.beginPath(); cx.arc(r * 0.15, s * r * 0.45, 6, 0, TAU); cx.fill(); cx.fillStyle = '#000'; cx.beginPath(); cx.arc(r * 0.2, s * r * 0.45, 3, 0, TAU); cx.fill(); }
@@ -1905,6 +1905,7 @@ function v13DrawEnemy(e, T, x, y, a, Tt) {
     cx.beginPath(); cx.moveTo(r * 1.1, 0); cx.lineTo(0, -r * 0.6); cx.lineTo(-r * 0.9, -r * (t === 25 ? 1 : 0.8)); cx.lineTo(-r * 0.5, 0); cx.lineTo(-r * 0.9, r * (t === 25 ? 1 : 0.8)); cx.lineTo(0, r * 0.6); cx.closePath(); cx.fill(); cx.strokeStyle = '#e0f4ff'; cx.lineWidth = 1.5; cx.stroke();
     cx.strokeStyle = 'rgba(60,90,130,.6)'; cx.beginPath(); cx.moveTo(r * 1.1, 0); cx.lineTo(-r * 0.5, 0); cx.moveTo(0, -r * 0.6); cx.lineTo(-r * 0.5, 0); cx.lineTo(0, r * 0.6); cx.stroke(); cx.restore();
     cx.drawImage(glow('#bfe8ff', 14), x - cos(a) * r * 0.7 - 14, y - sin(a) * r * 0.7 - 14);
+    if (e[9] > 0 && CO.seen.pearl && performance.now() - CO.seen.pearl < 60000) v18Label(x, y - r * 1.7 - 8, 'PEARL SHIELD · bombs / missiles / ion', '#e8f6ff');
     const shf = e[9]; if (shf > 0) { const R = r * 1.7, sh = (T * 0.8 + e[0] * 0.1) % 1; cx.save(); cx.globalCompositeOperation = 'lighter'; const g = cx.createRadialGradient(x, y, R * 0.6, x, y, R); g.addColorStop(0, 'rgba(200,240,255,0)'); g.addColorStop(0.8, `rgba(170,220,255,${0.1 + 0.15 * shf})`); g.addColorStop(1, `rgba(255,255,255,${0.35 + 0.4 * shf})`); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, R, 0, TAU); cx.fill();
       cx.strokeStyle = `rgba(255,255,255,${0.6 * shf})`; cx.lineWidth = 3; cx.beginPath(); cx.arc(x, y, R, sh * TAU, sh * TAU + 1.2); cx.stroke(); cx.strokeStyle = 'rgba(255,180,255,.4)'; cx.beginPath(); cx.arc(x, y, R - 3, sh * TAU + PI, sh * TAU + PI + 0.8); cx.stroke(); cx.restore();
       hpBar(x, y - R - 8, r * 2, shf, '#e6f6ff'); }
@@ -1979,6 +1980,22 @@ function v13Hud(o, T) {
   cx.font = 'bold 13px monospace'; cx.textAlign = 'left'; tags.forEach((t, i) => { cx.fillStyle = 'rgba(0,0,0,.55)'; const w = cx.measureText(t[0]).width + 14; cx.fillRect(W / 2 - 300 + 0, 54 + i * 20, w, 18); cx.fillStyle = t[1]; cx.fillText(t[0], W / 2 - 293, 67 + i * 20); });
 }
 function v13Frame(dt) { ionFlash = max(0, ionFlash - dt * 1.5); sunFlash = max(0, sunFlash - dt * 0.9); for (let i = hyperFx.length - 1; i >= 0; i--) { hyperFx[i].t -= dt; if (hyperFx[i].t <= 0) hyperFx.splice(i, 1); } }
+// ----- v18: one-time callouts (per session) that explain what is happening to the ship + pearl-shield reminders -----
+const CO = { seen: {}, last: {}, n: {} };
+function callout(key, force) {
+  const C = ST.CALLOUTS && ST.CALLOUTS[key]; if (!C) return false; const now = performance.now(); CO.n[key] = (CO.n[key] || 0) + 1;
+  if (!CO.seen[key]) { CO.seen[key] = now; CO.last[key] = now; commShow(C[0], C[1], 'HEADS UP', 'co_' + key); feedAdd('ℹ ' + C[1], 'w'); return true; }
+  const tt = ST.CALLOUT_TOAST && ST.CALLOUT_TOAST[key]; if (tt && now - CO.last[key] > 40000) { CO.last[key] = now; toast('💠 ' + tt, '#e8f6ff'); return true; } return false;
+}
+function v18Event(e, s) {
+  const k = e[0];
+  if (k === 'rfl') callout('pearl');
+  else if (k === 'bite' && e[3] === 0) callout('bite');
+  else if (k === 'latch' && e[2] === 0) callout('potato');
+  else if (k === 'grab' && e[2] === 0) callout('tongue');
+  else if (k === 'bpatch') feedAdd('🔧 Bite hole patched' + (e[1] ? ` (${e[1]} left)` : ' (hull clean)'), 'i');
+}
+function v18Label(x, y, txt, col) { cx.font = 'bold 11px monospace'; cx.textAlign = 'center'; const w = cx.measureText(txt).width + 10; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillRect(x - w / 2, y - 11, w, 15); cx.fillStyle = col; cx.fillText(txt, x, y); }
 function v13Event(e, s) {
   const k = e[0];
   if (k === 'rfl') { if (e[3] === 9) { if (gate('rfl9', 60)) { ring(e[1], e[2], 10, 46, 0.25, '#e8f6ff', 2); } } else { ring(e[1], e[2], 4, 30, 0.22, '#ffffff', 2); sparks(e[1], e[2], 6, '#dff4ff', 220, 0.3, 1.6); if (gate('rfl', 70)) tone(2400, 0.08, 'sine', 0.05, 3600, e[1]); } return 1; }

@@ -1475,4 +1475,5 @@ if (require.main === module) start();
 require('./v13.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, ARENA, SHIELD_DOWN, NSEC, KAMI, isStation, BOLT_SPD });
 require('./v15.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, BOLT_SPD });
 require('./v17.js')(Room, { D, MTYPES, DIFFS, rnd, pick, clamp });
+require('./v18.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2 });
 module.exports = { Room, buy, botSpend, rooms };
