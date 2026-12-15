@@ -6,7 +6,7 @@ const BASE = process.argv[2] || 'http://localhost:8091';
 let ok = true; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) ok = false; };
 const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
 (async () => {
-  check(D.VERSION === 14, 'VERSION 14');
+  check(D.VERSION >= 14, 'VERSION 14+');
   // ---- manifest: sounds
   const sk = Object.keys(V.SFX_KEYS);
   const sfxObj = gjs.slice(gjs.indexOf('const SFX = {'), gjs.indexOf('};', gjs.indexOf('const SFX = {'))).match(/^  (\w+)\(/gm).map(x => x.trim().slice(0, -1));
@@ -43,7 +43,7 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8');
   // ---- picker
   { const pick = V.makePicker(); let rep = 0, prev = -1; const cnt = new Array(V.NV).fill(0); for (let i = 0; i < 100000; i++) { const v = pick('x'); if (v === prev) rep++; prev = v; cnt[v]++; } check(rep === 0 && Math.min(...cnt) > 6000, 'picker: 100k picks, no immediate repeats, all 12 variants used'); }
   // ---- live: health + in-browser self test
-  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v === 14, '/health reports v 14'); } catch (e) { check(false, '/health ' + e.message); }
+  try { const h = await (await fetch(BASE + '/health')).json(); check(h.v >= 14, '/health reports v 14+'); } catch (e) { check(false, '/health ' + e.message); }
   let puppeteer = null; try { puppeteer = require('puppeteer-core'); } catch (e) { }
   if (puppeteer && fs.existsSync(process.env.CHROME || '/usr/bin/google-chrome')) {
     const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });

@@ -80,7 +80,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   await sleep(14000);
   const bs = E.evs.filter(e => e[0] === 'b'), kinds = {}; for (const b of bs) kinds[b[6]] = (kinds[b[6]] || 0) + 1;
   check(kinds[1] > 0 && kinds[3] > 0, `starboard bolts kind 1 (red) x${kinds[1]}, port bolts kind 3 (orange) x${kinds[3]}`);
-  const sn = bs.filter(e => e[6] === 5); check(sn.length >= 1 && sn.every(b => Math.abs(Math.hypot(b[4], b[5]) - 1900) < 5), `sniper shots: ${sn.length}, all at 1900 px/s`);
+  const sn = bs.filter(e => e[6] === 5 || e[6] === 8); check(sn.length >= 1 && sn.every(b => Math.abs(Math.hypot(b[4], b[5]) - 1900) < 5), `sniper shots: ${sn.length}, all at 1900 px/s`);
   if (sn.length >= 2) { const ts = E.evs.map((e, i) => e); } check(E.evs.some(e => e[0] === 'snp'), 'sniper fires its own flash event');
   const crew5 = E.last.crew[5][7]; check(crew5[0] && crew5[0][0] === 'sniper' && crew5[1] && crew5[1][0] === 'laser', 'port gunner shows sniper + laser ports');
   // ---- kamikaze ----

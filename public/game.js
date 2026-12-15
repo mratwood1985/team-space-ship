@@ -49,7 +49,7 @@ function gate(k, ms) { const n = performance.now(); if (A.last[k] && n - A.last[
 function panNode(x) { const p = A.ctx.createStereoPanner ? A.ctx.createStereoPanner() : null; if (p) { p.pan.value = clamp((x - camX) / 700, -0.9, 0.9); p.connect(A.sfx); return p; } return A.sfx; }
 // v14: tone() and noise() moved to the variety engine (every call picks one of 12 structural variants)
 const SFX = {
-  laser(k, x) { if (k === 6) return; if (k === 7) { if (gate('l7', 110)) { tone(520, 0.22, 'sawtooth', 0.07, 1300, x); tone(1500, 0.1, 'square', 0.03, 600, x); } return; } if (k === 5) { if (gate('l5', 150)) { tone(240, 0.28, 'sawtooth', 0.08, 1500, x); tone(90, 0.3, 'square', 0.05, 40, x); } return; } if (k === 3) k = 1.5; if (k === 2) { if (gate('l2', 70)) tone(700, 0.11, 'sawtooth', 0.05, 160, x); } else if (k === 3) { if (gate('l3', 80)) tone(1800, 0.06, 'square', 0.025, 900, x); } else if (gate('l1', 45)) { tone(1100 + random() * 150, 0.1, 'sawtooth', 0.035, 200, x); tone(2200 + random() * 200, 0.04, 'triangle', 0.015, 400, x); } },
+  laser(k, x) { if (k === 8) k = 5; if (k === 6) return; if (k === 7) { if (gate('l7', 110)) { tone(520, 0.22, 'sawtooth', 0.07, 1300, x); tone(1500, 0.1, 'square', 0.03, 600, x); } return; } if (k === 5) { if (gate('l5', 150)) { tone(240, 0.28, 'sawtooth', 0.08, 1500, x); tone(90, 0.3, 'square', 0.05, 40, x); } return; } if (k === 3) k = 1.5; if (k === 2) { if (gate('l2', 70)) tone(700, 0.11, 'sawtooth', 0.05, 160, x); } else if (k === 3) { if (gate('l3', 80)) tone(1800, 0.06, 'square', 0.025, 900, x); } else if (gate('l1', 45)) { tone(1100 + random() * 150, 0.1, 'sawtooth', 0.035, 200, x); tone(2200 + random() * 200, 0.04, 'triangle', 0.015, 400, x); } },
   elaser(t, x, ion) { if (ion) { if (gate('ion', 120)) { tone(180, 0.4, 'sawtooth', 0.09, 60, x); noise(0.3, 0.1, 900, 100, 'lowpass', x); } return; } if (t === 1) { if (gate('em', 120)) noise(0.25, 0.05, 600, 2400, 'bandpass', x); } else if (gate('el', 70)) tone(520, 0.12, 'square', 0.022, 150, x); },
   rocket(x) { if (gate('rk', 90)) noise(0.3, 0.07, 500, 3000, 'bandpass', x); },
   boom(sz, x) { if (!gate('boom' + sz, 50)) return; const d = 0.28 + sz * 0.28; noise(d, 0.2 + sz * 0.1, 2400, 40, 'lowpass', x); tone(110, d, 'sine', 0.24 + sz * 0.05, 22, x); tone(55, d * 0.8, 'triangle', 0.08, 18, x); },
@@ -480,7 +480,7 @@ function onSnap(m) {
   m.tm = m.T; const est = m.T - performance.now() / 1000;
   offset = offset == null || abs(est - offset) > 1 ? est : (est > offset ? offset + (est - offset) * 0.3 : offset + (est - offset) * 0.03);
   m.eMap = new Map(m.e.map(e => [e[0], e])); m.bMap = new Map(m.eb.map(b => [b[0], b])); m.pMap = new Map(m.pp.map(p => [p[0], p])); m.aMap = new Map(m.al.map(a => [a[0], a])); m.kMap = new Map(m.pk.map(p => [p[0], p]));
-  const prev = lastSnap; lastSnap = m; snaps.push(m); if (snaps.length > 30) snaps.shift();
+  const prev = lastSnap; lastSnap = m; if (m.gx) { GAL.gx = m.gx; GAL.nodes = m.gx.n; } snaps.push(m); if (snaps.length > 30) snaps.shift();
   if (!prev || prev.ph !== m.ph) phaseChange(prev ? prev.ph : '', m.ph, m);
   hudDom(m);
 }
@@ -497,11 +497,11 @@ function siphonFlash() {   // v10: engineer energy bar flashes when the shield f
 function evName(i) { const c = lastSnap && lastSnap.crew[i]; return c ? c[0] : RNAME[i]; }
 function secWorldLocal(k, mk) { return D.secLocal(GEO[mk], k); }
 function processEvents(s) {   // v14: every event runs inside its sound-variant and animation-variant context
-  for (const e of s.ev) { const k = e[0], pa = AV.cur; AV.cur = { key: VY.sfxKeyForEvent(k), v: null }; vxBegin(VY.vfxKeyForEvent(k)); try { processEvent1(e, s); } finally { vxEnd(); AV.cur = pa; } }
+  for (const e of s.ev) { const k = e[0], pa = AV.cur; AV.cur = { key: VY.sfxKeyForEvent(k), v: null }; vxBegin(VY.vfxKeyForEvent(k)); VX.lock = k === 'b' ? vLock(famOfKind(e[6])) : k === 'ef' ? (e[4] ? vLock('ion') : vLock('grn', tierOf(e[5]))) : k === 'ion' || k === 'ionf' ? vLock('ion') : null; try { processEvent1(e, s); } finally { VX.lock = null; vxEnd(); AV.cur = pa; } }
 }
 function processEvent1(e, s) {
   {
-    const k = e[0]; if (v7Event(e, s) || v8Event(e, s) || v13Event(e, s)) return;
+    const k = e[0]; if (v7Event(e, s) || v8Event(e, s) || v13Event(e, s) || v15Event(e, s)) return;
     if (k === 'b') { bolts.set(e[1], { x: e[2], y: e[3], vx: e[4], vy: e[5], kind: e[6], life: e[7] }); SFX.laser(e[6], e[2]); if (e[6] !== 4) P({ k: 2, x: e[2], y: e[3], life: e[6] === 5 ? 0.14 : 0.06, max: e[6] === 5 ? 0.14 : 0.06, r: e[6] === 5 ? 34 : 10, c: e[6] === 3 ? PORT_ORANGE : e[6] === 5 ? '#ff7af5' : e[6] === 2 || e[6] === 7 ? PILOT_YEL : PLAYER_RED }); }
     else if (k === 'x') { const b = bolts.get(e[1]); if (b) { sparks(b.x, b.y, 4, '#ff8a60', 140, 0.25, 1.5); bolts.delete(e[1]); } }
     else if (k === 'ef') { P({ k: 2, x: e[1], y: e[2], life: e[4] ? 0.25 : 0.08, max: e[4] ? 0.25 : 0.08, r: e[4] ? 30 : 12, c: ENEMY_GREEN }); SFX.elaser(e[3], e[1], e[4]); }
@@ -769,7 +769,7 @@ function renderMap(s) {
   const hum = s.crew.filter(c => !c[1]).length;
   $('mapsub').innerHTML = `Campaign: ${s.md} main missions cleared · ${MK_NAMES[s.mk]} · ${s.co} ◆ Morph Metal<br>One vote each · <b class="y">a tie goes to the pilot's pick</b>${s.crew[0][1] ? ' (the pilot is a bot: the crew tiebreak decides)' : ''} · ${hum} player${hum === 1 ? '' : 's'} aboard. No timer: launches once every player has voted.`;
   const key = s.opts.map(o => o.id).join() + '|' + JSON.stringify(s.votes) + s.my;
-  if (renderMap.key === key) return; renderMap.key = key;
+  galSetup(); galTip(); if (renderMap.key === key) return; renderMap.key = key;
   $('mcards').innerHTML = s.opts.map((o, i) => { const v = s.votes[o.id] || 0, M = MTYPES[o.type]; return `<div class="mc ${o.kind} ${s.my === o.id ? 'voted' : ''}" data-id="${o.id}"><canvas width="240" height="120" data-pl="${i}"></canvas><span class="${o.kind === 'main' ? 'y' : 'small'}">${o.kind === 'main' ? '★ MAIN MISSION' : '◇ SIDE MISSION'}</span> · <span class="d${o.diff}">${DIFFS[o.diff].n}</span> · Lv ${o.level}<b>${o.title ? (o.ch ? 'Ch.' + o.ch + ' · ' : '') + o.title + ' — ' : ''}${o.planet.name}</b><span class="c">${M.n}</span><br><span class="small">${M.d}${o.mod && o.mod !== 'none' ? ' · ' + (MODL[o.mod] || '☄ ' + o.mod) : ''}</span><br><span class="small" style="color:${o.level > EFIRE_WEAK_LV ? '#f99' : '#9cf'}">${o.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '% (levels 1–' + EFIRE_WEAK_LV + ')'}</span><br><span class="small">Reward ×${DIFFS[o.diff].m}${o.diff >= 2 || o.kind === 'main' ? ' · +1 ◆ core' : ''}</span>${v13Card(o)}<br><span class="v">${v ? '▮'.repeat(min(v, 12)) + ' ' + v : ''}</span></div>`; }).join('');
   $('mcards').querySelectorAll('canvas[data-pl]').forEach(c => { const o = s.opts[+c.dataset.pl], g = c.getContext('2d'); g.drawImage(neb, 0, 0, 240, 120); for (let i = 0; i < 30; i++) { g.fillStyle = '#fff'; g.fillRect((i * 97) % 240, (i * 53) % 120, 1, 1); } g.drawImage(planetCanvas(o.planet), 40, -22, 160, 160); });
   $('mcards').querySelectorAll('.mc').forEach(d => d.onclick = () => { const op = s.opts.find(q => q.id === d.dataset.id); if (op && op.type === 'fleet') return v13Suicide(op.id); send({ t: 'vote', id: d.dataset.id }); SFX.ui(); });
@@ -1079,7 +1079,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = min(0.05, (now - lastT) / 1000); lastT = now; fps = fps * 0.95 + (1 / max(dt, 0.001)) * 0.05;
   qualTick(dt, fps);
-  cur = interp(); stepParts(dt); v7Frame(dt, cur); v8Frame(dt, cur); v13Frame(dt);
+  cur = interp(); stepParts(dt); v7Frame(dt, cur); v8Frame(dt, cur); v13Frame(dt); v15Frame(dt);
   for (const [id, b] of bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) bolts.delete(id); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) floaters.splice(i, 1); }
   if (bannerT > 0) { bannerT -= dt; $('banner').style.opacity = min(1, bannerT * 2); } else $('banner').style.opacity = 0;
@@ -1120,6 +1120,7 @@ function drawWorld(o, T) {
   // allies
   for (const a of o.al) {
     if (!view(a[2], a[3], 120)) continue; const f = (a[1] === 'fs' && a[9] ? ASPR['fs' + a[9]] : ASPR[a[1]])(); blit(f, a[2], a[3], a[4]);
+    if (a[1] === 'aw') { cx.drawImage(glow('#66eaff', 22), a[2] - cos(a[4]) * 30 - 22, a[3] - sin(a[4]) * 30 - 22); hpBar(a[2], a[3] - 40, 56, a[5], '#6ef'); cx.fillStyle = '#9ef'; cx.font = 'bold 10px monospace'; cx.textAlign = 'center'; cx.fillText('ALLY', a[2], a[3] - 46); }
     if (a[1] === 'fr') { cx.drawImage(glow('#66ccff', 16), a[2] - cos(a[4]) * 44 - 16, a[3] - sin(a[4]) * 44 - 16); hpBar(a[2], a[3] - 34, 50, a[5], '#6cf'); }
     if (a[1] === 'fs') { hpBar(a[2], a[3] - 104, 140, a[5], '#6cf');
       for (let q = 0; q < 4; q++) { const ma = a[4] + q * PI / 2, mx = a[2] + cos(ma) * 80, my = a[3] + sin(ma) * 80; cx.save(); cx.translate(mx, my); cx.fillStyle = '#3a424c'; cx.beginPath(); cx.arc(0, 0, 11, 0, TAU); cx.fill(); cx.strokeStyle = '#9fb4c8'; cx.lineWidth = 2; cx.stroke(); cx.rotate(a[7]); cx.fillStyle = '#c8d2dc'; cx.fillRect(2, -3, 24, 6); cx.fillStyle = '#5a6672'; cx.fillRect(2, -3, 24, 2); cx.fillStyle = '#ff6a50'; cx.fillRect(24, -3, 3, 6); if (a[8]) { cx.restore(); cx.drawImage(glow('#ff8060', 24), mx + cos(a[7]) * 28 - 24, my + sin(a[7]) * 28 - 24); continue; } cx.restore(); }
@@ -1127,7 +1128,7 @@ function drawWorld(o, T) {
     if (a[1] === 'pax') { cx.drawImage(glow('#ffe9a0', 60), a[2] - 60, a[3] - 60); cx.strokeStyle = 'rgba(255,230,140,.7)'; cx.lineWidth = 2; cx.setLineDash([8, 8]); cx.beginPath(); cx.arc(a[2], a[3], 150, 0, TAU); cx.stroke(); cx.setLineDash([]); cx.fillStyle = '#ffe9a0'; cx.font = 'bold 14px monospace'; cx.textAlign = 'center'; cx.fillText('PASSENGERS: fly close to pick them up', a[2], a[3] - 100); }
     if (a[1] === 'pod') { if ((T * 2 | 0) % 2) cx.drawImage(glow('#66ff66', 18), a[2] - 18, a[3] - 18); cx.strokeStyle = 'rgba(100,255,100,.6)'; cx.lineWidth = 2; cx.setLineDash([6, 6]); cx.beginPath(); cx.arc(a[2], a[3], 110, 0, TAU); cx.stroke(); cx.setLineDash([]); if (a[6] > 0) { cx.strokeStyle = '#7f7'; cx.lineWidth = 5; cx.beginPath(); cx.arc(a[2], a[3], 26, -PI / 2, -PI / 2 + TAU * a[6]); cx.stroke(); } hpBar(a[2], a[3] - 26, 34, a[5], '#7f7'); }
   }
-  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view);
+  v13Bg(o, T); v8World(o, T, view); v13World(o, T, view); v15World(o, T);
   // enemies
   for (const e of o.e) drawEnemy(e, T, view);
   // ship
@@ -1139,19 +1140,21 @@ function drawWorld(o, T) {
   // beams
   drawWaves(o, T); drawBeams(o, T);
   // player bolts (always red)
-  for (const [bid, b] of bolts) { if (!view(b.x, b.y, 90)) continue; const a = atan2(b.vy, b.vx); VX.tv = vxEnt(b.kind === 2 || b.kind === 7 ? 'trail_pilot' : b.kind === 3 ? 'trail_port' : b.kind === 5 ? 'trail_nova' : 'trail_gun', bid);
+  for (const [bid, b] of bolts) { if (!view(b.x, b.y, 90)) continue; const a = atan2(b.vy, b.vx); VX.tv = vxEnt(b.kind === 2 || b.kind === 7 ? 'trail_pilot' : b.kind === 3 ? 'trail_port' : b.kind === 5 || b.kind === 8 ? 'trail_nova' : 'trail_gun', bid); VX.lock = vLock(famOfKind(b.kind));
     if (b.kind === 4) { cx.drawImage(glow('#ff3030', 8), b.x - 8, b.y - 8); }
-    else if (b.kind === 5) { // v6 sniper shot: long, white-hot, magenta halo with a bright trail
-      cx.drawImage(glow('#ff4af0', 46), b.x - 46, b.y - 46); const dx = cos(a), dy = sin(a); cx.lineCap = 'round';
-      cx.strokeStyle = 'rgba(255,90,240,.35)'; cx.lineWidth = 14; cx.beginPath(); cx.moveTo(b.x - dx * 150, b.y - dy * 150); cx.lineTo(b.x + dx * 24, b.y + dy * 24); cx.stroke();
-      cx.strokeStyle = '#ffb0f8'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(b.x - dx * 110, b.y - dy * 110); cx.lineTo(b.x + dx * 24, b.y + dy * 24); cx.stroke();
+    else if (b.kind === 5 || b.kind === 8) { // sniper shot: long and white-hot; v15: red halo (right/starboard) or orange halo (left/port)
+      const fm = b.kind === 8 ? 'org' : 'red', pv = VX.tv ? VX.tv.pal : 0, c1 = famCol(fm, pv, 0.5), c2 = famCol(fm, pv, 0.78);
+      cx.drawImage(glow(c1, 46), b.x - 46, b.y - 46); const dx = cos(a), dy = sin(a); cx.lineCap = 'round';
+      cx.globalAlpha = 0.35; cx.strokeStyle = c1; cx.lineWidth = 14; cx.beginPath(); cx.moveTo(b.x - dx * 150, b.y - dy * 150); cx.lineTo(b.x + dx * 24, b.y + dy * 24); cx.stroke(); cx.globalAlpha = 1;
+      cx.strokeStyle = c2; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(b.x - dx * 110, b.y - dy * 110); cx.lineTo(b.x + dx * 24, b.y + dy * 24); cx.stroke();
       cx.strokeStyle = '#fff'; cx.lineWidth = 2.4; cx.beginPath(); cx.moveTo(b.x - dx * 80, b.y - dy * 80); cx.lineTo(b.x + dx * 24, b.y + dy * 24); cx.stroke(); cx.lineCap = 'butt'; }
     else if (b.kind === 6) drawIonBolt(b.x, b.y, a, 0.8);
     else if (b.kind === 3) streak(b.x, b.y, a, 22, 2.3, PORT_ORANGE, 13);   // port gunner: orange
     else if (b.kind === 7) streak(b.x, b.y, a, 54, 4.2, PILOT_YEL, 24, '#fffbd0');   // v8 pilot Lance: thick yellow
     else if (b.kind === 2) streak(b.x, b.y, a, 28, 2.6, PILOT_YEL, 14, '#fffbd0');   // v8: the pilot's lasers are bright yellow
+    else if (b.kind === 9) { VX.lock = null; streak(b.x, b.y, a, 30, 3, '#6ff0ff', 16, '#e8ffff'); }   // v15 allied warships
     else streak(b.x, b.y, a, 22, 2.2, PLAYER_RED, 12); }
-  VX.tv = null; drawPlayerShots(o); VX.tv = VX.fv = null;
+  VX.lock = null; VX.tv = null; drawPlayerShots(o); VX.tv = VX.fv = null;
   for (const b of s.bo) { cx.drawImage(glow('#ffaa33', 22), b[0] - 22, b[1] - 22); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(b[0], b[1], 4, 0, TAU); cx.fill(); }
   // enemy fire (all lasers neon green)
   drawEnemyFire(o, view); VX.tv = VX.fv = null;
@@ -1299,15 +1302,17 @@ function flame(x, y, a, len, w, outer, inner) {
   cx.restore();
 }
 function missileBody(x, y, a, len, w, hull, tip) { cx.save(); cx.translate(x, y); cx.rotate(a); cx.fillStyle = '#e8eef2'; cx.fillRect(-len / 2, -w / 2, len, w); cx.fillStyle = hull; cx.fillRect(-len / 2, -w / 2, len * 0.28, w); cx.fillStyle = tip; cx.beginPath(); cx.moveTo(len / 2, -w / 2); cx.lineTo(len / 2 + w * 0.9, 0); cx.lineTo(len / 2, w / 2); cx.closePath(); cx.fill(); cx.fillStyle = hull; cx.fillRect(-len / 2 - 2, -w * 1.15, 5, w * 0.7); cx.fillRect(-len / 2 - 2, w * 0.45, 5, w * 0.7); cx.restore(); }
-function drawEnemyFire(o, view) {
-  for (const b of o.eb) { if (!view(b[1], b[2], 40)) continue; VX.tv = vxEnt('trail_enemy', b[0]); VX.fv = vxEnt('trail_missile', b[0]);
-    if (b[4] === 0) streak(b[1], b[2], b[3], b[5] ? 34 : 20, b[5] ? 4 : 2.2, ENEMY_GREEN, b[5] ? 24 : 12);
+function drawEnemyFire(o, view) {   // v15: every enemy shot is green; dull olive when weak → blinding neon when powerful. Ion shots are light blue.
+  for (const b of (V15DEMO.length ? o.eb.concat(V15DEMO) : o.eb)) { if (!view(b[1], b[2], 40)) continue; VX.tv = vxEnt('trail_enemy', b[0]); VX.fv = vxEnt('trail_missile', b[0]);
+    const t = b[4] === 5 ? 1 : tierOf(b[8]), pv = VX.tv ? VX.tv.pal : 0, GS = grnSet(pv, t), G = GS.G, GL = GS.GL; VX.lock = b[4] === 3 ? null : GS.L;
+    if (b[4] === 0) streak(b[1], b[2], b[3], b[5] ? 34 : 20, b[5] ? 4 : 2.2, G, b[5] ? 24 : 12, GS.C);
     else if (b[4] === 1) { const a = b[3], tx = b[1] - cos(a) * 9, ty = b[2] - sin(a) * 9;
-      cx.drawImage(glow(ENEMY_GREEN, 30), b[1] - 30, b[2] - 30); flame(tx, ty, a, 20, 4.2, '#39ff4a', '#eaffd8'); cx.drawImage(glow('#9dff6a', 14), tx - cos(a) * 8 - 14, ty - sin(a) * 8 - 14);
-      missileBody(b[1], b[2], a, 15, 5.5, ENEMY_GREEN, '#caffc0'); if (random() < 0.7) P({ k: 3, x: tx - cos(a) * 10, y: ty - sin(a) * 10, vx: 0, vy: 0, life: 0.55, max: 0.55, s: 5, c: '#2f7a35' }); }
+      cx.drawImage(glow(G, 30), b[1] - 30, b[2] - 30); flame(tx, ty, a, 20, 4.2, G, GL); cx.drawImage(glow(GL, 14), tx - cos(a) * 8 - 14, ty - sin(a) * 8 - 14);
+      missileBody(b[1], b[2], a, 15, 5.5, G, GL); if (random() < 0.7) P({ k: 3, x: tx - cos(a) * 10, y: ty - sin(a) * 10, vx: 0, vy: 0, life: 0.55, max: 0.55, s: 5, c: famCol('grn', 0, 0.3, t * 0.5) }); }
     else if (b[4] === 3) drawIonBolt(b[1], b[2], b[3], 1);
-    else if (b[4] === 5) streak(b[1], b[2], b[3], 26, 2.6, '#e8f6ff', 16, '#ffffff');   // v13: bolt reflected by a Vael prism shield
-    else { cx.drawImage(glow(ENEMY_GREEN, 14), b[1] - 14, b[2] - 14); cx.fillStyle = '#d8ffd0'; cx.beginPath(); cx.arc(b[1], b[2], 3, 0, TAU); cx.fill(); } }
+    else if (b[4] === 5) streak(b[1], b[2], b[3], 26, 2.6, G, 16, '#ffffff');   // v13: bolt reflected by a Vael prism shield (max-power green)
+    else { cx.drawImage(glow(G, 14), b[1] - 14, b[2] - 14); cx.fillStyle = GL; cx.beginPath(); cx.arc(b[1], b[2], 3, 0, TAU); cx.fill(); } }
+  VX.lock = null;
 }
 function drawPlayerShots(o) {
   for (const p of o.pp) { const a = p[3], tx = p[1] - cos(a) * 9, ty = p[2] - sin(a) * 9; VX.tv = vxEnt('trail_gun', p[0]); VX.fv = vxEnt('trail_missile', p[0]);
@@ -1506,11 +1511,12 @@ function v7EnemyFx(e, x, y, Tt, big) {
   if (e[12]) { const w = cmdWho(e[12]); cx.save(); cx.translate(x, y - Tt.r - (big ? 40 : 18) - (e[11] > 0 ? 18 : 0)); cx.scale(1 / Z, 1 / Z); cx.font = 'bold ' + (e[12] === 99 ? 15 : 12) + 'px monospace'; cx.textAlign = 'center'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(0,0,0,.85)'; const txt = (e[12] === 99 ? '👑 ' : '☠ ') + w.name; cx.strokeText(txt, 0, 0); cx.fillStyle = e[12] === 99 ? '#4dffb0' : '#ff9a7a'; cx.fillText(txt, 0, 0); cx.restore(); }
 }
 function v7Ship(o, T) { const sh = o.sh; if (sh.st > 0 && !sh.dead) { const [x, y] = [o.x, o.y]; stunArcs(x, y, GEO[o.s.mk].hr * 1.25); stunArcs(x, y, GEO[o.s.mk].hr * 0.9); } }
-function drawIonBolt(x, y, a, scale) {
-  cx.drawImage(glow('#3a8cff', 54 * scale), x - 54 * scale, y - 54 * scale, 108 * scale, 108 * scale); streak(x, y, a, 58 * scale, 6 * scale, '#6fb8ff', 30 * scale);
-  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(190,225,255,.9)'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(x, y);
+function drawIonBolt(x, y, a, scale) {   // v15: ion shots are always light blue
+  const pl = VX.lock; VX.lock = vLock('ion');
+  cx.drawImage(glow('#7fd4ff', 54 * scale), x - 54 * scale, y - 54 * scale, 108 * scale, 108 * scale); streak(x, y, a, 58 * scale, 6 * scale, '#a8e6ff', 30 * scale);
+  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(205,240,255,.9)'; cx.lineWidth = 1.4; cx.beginPath(); cx.moveTo(x, y);
   for (let q = 1; q <= 4; q++) { const bx = x - cos(a) * q * 12 * scale + (random() - 0.5) * 14 * scale, by = y - sin(a) * q * 12 * scale + (random() - 0.5) * 14 * scale; cx.lineTo(bx, by); } cx.stroke();
-  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, 4.5 * scale, 0, TAU); cx.fill(); cx.restore();
+  cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, 4.5 * scale, 0, TAU); cx.fill(); cx.restore(); VX.lock = pl;
 }
 function v7Hud(o, T) {
   const s = o.s; if (s.ph !== 'mission') return; const bo = o.e.find(e => e[1] === 19); if (!bo) return;
@@ -1967,6 +1973,11 @@ function v13Card(o) {
   if (o.sun) t += '<br><span class="small" style="color:#ffd060">☀ Sun mission: solar flares set ships on fire · reward +75%</span>';
   if (o.type === 'exterm') t += `<br><span class="small" style="color:${o.rcol}">🌀 Hive invasion: destroy every hive to wipe out the Space ${esc9(o.rname)}</span>`;
   if (o.type === 'fleet') t += '<br><b style="color:#f44">☠ SUICIDE MISSION · every crew member must agree</b>';
+  if (o.type === 'cannonbase') t += '<br><b style="color:#ff8a6a">☠ Secret base: destroy the superweapon prototype before it is armed</b>';
+  if (o.type === 'cannon') t += '<br><b style="color:#f66">☠ ALL FORCES: the superweapon is armed and destroying worlds</b>';
+  if (o.type === 'finale2') t += "<br><b style=\"color:#d8a0ff\">♛ Empress Vyx'tal of the Sylith</b>";
+  if (o.type === 'jump') t += '<br><b style="color:#c8a0ff">🌀 To another galaxy: everything is harder. One-way trip</b>';
+  if (o.allied) t += `<br><b style="color:#8fffd0">⚔ ${o.allied} allied fleets fly with you</b>`;
   if (o.rmul && o.rmul > 1) t += `<br><span class="small" style="color:#9f9">Reward ×${o.rmul} bonus</span>`;
   return t;
 }
@@ -2063,6 +2074,7 @@ function vxEnt(key, id) { const k = key + ':' + id; let o = VX.ent.get(k); if (!
 function hexRgb(c) { if (c[0] === '#') { if (c.length === 4) return [parseInt(c[1] + c[1], 16), parseInt(c[2] + c[2], 16), parseInt(c[3] + c[3], 16), 1]; return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16), 1]; }
   const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const q = m[1].split(',').map(Number); return [q[0], q[1], q[2], q.length > 3 ? q[3] : 1]; }
 function vcol(c, pal) {
+  if (VX.lock && typeof c === 'string') return vcolLock(c, pal);   // v15 colour families
   if (!pal || typeof c !== 'string') return c; const k = c + '|' + pal; let r = VX.col.get(k); if (r) return r;
   const rgb = hexRgb(c); if (!rgb) { VX.col.set(k, c); return c; } const P_ = VY.PALETTES[pal];
   let [R, G, B, Al] = rgb; R /= 255; G /= 255; B /= 255; const mx = max(R, G, B), mn = min(R, G, B); let hh = 0, ss = 0, ll = (mx + mn) / 2;
@@ -2247,6 +2259,149 @@ const V14T = {
     let bin = ''; const u = new Uint8Array(ab); for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(bin);
   }
 };
-window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T };
+// ---------- v15: shot colour families, galaxy map, superweapons, allied fleets, second galaxy ----------
+// Shot colours (the v14 animation variants are kept, but their palettes are constrained to a hue family):
+// nose cannon (pilot) = yellows · RIGHT cannon = starboard gunner = reds · LEFT cannon = port gunner = oranges · enemy fire = greens by power · ion = light blue
+const FAMH = { yel: [50, 0.96, 0.56], red: [357, 0.95, 0.52], org: [27, 1, 0.54], ion: [196, 0.95, 0.76], grn: [112, 1, 0.5] };
+function hslHex(h, s, l) { h = ((h % 360) + 360) % 360 / 360; const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return '#' + ((1 << 24) | (round(f(h + 1 / 3) * 255) << 16) | (round(f(h) * 255) << 8) | round(f(h - 1 / 3) * 255)).toString(16).slice(1); }
+const FAMC = new Map();
+function famCol(fam, v, l0, tier) { const ck = fam + (v | 0) + '|' + (l0 == null ? 'n' : round(l0 * 40)) + '|' + round((tier || 0) * 20); let r = FAMC.get(ck); if (!r) { r = famCol0(fam, v, l0 == null ? null : round(l0 * 40) / 40, round((tier || 0) * 20) / 20); if (FAMC.size < 4000) FAMC.set(ck, r); } return r; }
+function famCol0(fam, v, l0, tier) {
+  let [h, s, l] = FAMH[fam]; const j = ((v * 7) % 12) / 11 - 0.5;
+  if (fam === 'grn') { const t = clamp(tier || 0, 0, 1); h = 80 + 40 * t + j * 6; s = 0.3 + 0.7 * t; l = 0.24 + 0.32 * t + (t > 0.82 ? (t - 0.82) * 1.9 : 0); }
+  else { h += j * (fam === 'ion' ? 8 : 12); s = clamp(s - abs(j) * 0.15, 0, 1); l += j * 0.1; }
+  const L = l0 == null ? l : clamp(l + (l0 - 0.5) * (fam === 'grn' ? 0.45 : 0.55), 0.1, fam === 'grn' && (tier || 0) < 0.5 ? 0.7 : 0.96);
+  return hslHex(h, s, L);
+}
+const lightOf = c => { const q = hexRgb(c); if (!q) return 0.5; return (max(q[0], q[1], q[2]) + min(q[0], q[1], q[2])) / 510; };
+const tierOf = pw => clamp(Math.log(max(pw || 0.3, 0.2) / 0.35) / Math.log(28), 0, 1);
+const famOfKind = k => k === 2 || k === 7 ? 'yel' : k === 1 || k === 5 ? 'red' : k === 3 || k === 8 ? 'org' : k === 6 ? 'ion' : null;
+const LKS = {}; function vLock(f, t) { if (!f) return null; const q = round((t || 0) * 20), k = f + q; return LKS[k] || (LKS[k] = { f, t: q / 20 }); }
+const GRN = new Map(); function grnSet(pv, t) { const q = round(t * 20), k = (pv | 0) * 32 + q; let r = GRN.get(k); if (!r) { const tt = q / 20; r = { G: famCol('grn', pv, 0.5, tt), GL: famCol('grn', pv, 0.75, tt), C: tt > 0.75 ? '#f4fff0' : famCol('grn', pv, 0.62 + 0.3 * tt, tt), L: vLock('grn', tt), t: tt }; GRN.set(k, r); } return r; }
+function vcolLock(c, pal) { const L = VX.lock, k = c + '|' + pal + '|' + L.f + L.t; let r = VX.col.get(k); if (r) return r; const l0 = lightOf(c); r = l0 > 0.93 && !(L.f === 'grn' && L.t < 0.6) ? c : famCol(L.f, pal || 0, l0, L.t); VX.col.set(k, r); return r; }
+// ---- galaxy map ----
+const GAL = { gx: null, hover: -1, t: 0, nodes: [], cv: null, R: 1 };
+const KIND_ICON = { haven: '★', planet: '●', station: '◎', convoy: '⇄', sector: '⬡', nebula: '☁', sun: '☀', mine: '⛏', belt: '∴', outpost: '▲', secret: '☠', source: '♛' };
+const KIND_COL = { haven: '#7dffa0', planet: '#8fc4ff', station: '#c8d4e0', convoy: '#ffd890', sector: '#9aa8c0', nebula: '#c890ff', sun: '#ffd24a', mine: '#d0a070', belt: '#b0a090', outpost: '#ff8a6a', secret: '#ff3a3a', source: '#ff4adf' };
+function galSetup() {
+  if (GAL.cv) return; const c = document.createElement('canvas'); c.id = 'galaxy'; c.width = 1000; c.height = 620; c.style.cssText = 'width:100%;max-width:1000px;display:block;margin:8px auto 0;border:1px solid #5a3a20;border-radius:10px;background:#04030a;cursor:pointer';
+  const tip = document.createElement('div'); tip.id = 'galtip'; tip.className = 'small'; tip.style.cssText = 'text-align:center;min-height:2.6em;color:#ffe9a0;margin-top:4px';
+  const sub = $('mapsub'); sub.parentNode.insertBefore(c, sub.nextSibling); c.parentNode.insertBefore(tip, c.nextSibling); GAL.cv = c;
+  const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };
+  const hit = ev => { const [x, y] = pos(ev); let best = -1, bd = 30 * 30; for (const n of GAL.nodes) { const d = (n[3] - x) ** 2 + (n[4] - y) ** 2; if (d < bd) { bd = d; best = n[0]; } } return best; };
+  c.onmousemove = ev => { GAL.hover = hit(ev); galTip(); };
+  c.onclick = ev => { const id = hit(ev), s = lastSnap; if (id < 0 || !s || !s.opts) return; const op = s.opts.find(o => o.node === id && o.type !== 'fleet') || s.opts.find(o => o.node === id); if (!op) { toast('🚫 Out of range: you can only travel to locations adjacent to you (or confront the Source with the jump intel)', '#f99'); return; }
+    if (op.type === 'fleet' && op.suicide && !op.allied) return v13Suicide(op.id); send({ t: 'vote', id: op.id }); SFX.ui(); };
+}
+function galTip() {
+  const g = GAL.gx, s = lastSnap; if (!g || !$('galtip')) return; const n = GAL.nodes.find(q => q[0] === GAL.hover);
+  if (!n) { $('galtip').innerHTML = `<b>${esc9(g.gn)}</b> · the Resistance vs ${esc9(g.foe)} · ${g.ds ? '<span style="color:#f66">' + g.ds + ' worlds destroyed</span> · ' : ''}hover a location, click an adjacent one to vote`; return; }
+  const op = s && s.opts && (s.opts.find(o => o.node === n[0] && o.type !== 'fleet') || s.opts.find(o => o.node === n[0])), st = { free: '<span style="color:#7ff">LIBERATED</span>', kingdom: '<span style="color:#f77">Kingdom-held</span>', destroyed: '<span style="color:#999">DESTROYED</span>', razed: '<span style="color:#aaa">razed</span>' }[n[5]] || n[5];
+  $('galtip').innerHTML = `<b style="color:${KIND_COL[n[2]]}">${KIND_ICON[n[2]] || '●'} ${esc9(n[1])}</b> · ${D.V15.KINDS[n[2]] || n[2]} · ${st} · threat <span class="d${n[8]}">${DIFFS[n[8]].n}</span>${n[6] & 1 ? ' · <b style="color:#fa4">⚠ under counter-attack</b>' : ''}${n[6] & 2 ? ` · <b style="color:#f6d">🌀 infested by the Space ${esc9((s.x13 && s.x13.races && s.x13.races[n[7]] && s.x13.races[n[7]][0]) || 'creatures')}</b>` : ''}<br>` +
+    (n[0] === g.at ? '<b style="color:#7ff">▲ YOU ARE HERE</b>' : op ? `<b class="y">${esc9(op.title || MTYPES[op.type].n)}</b> · Lv ${op.level} · ${MTYPES[op.type] ? MTYPES[op.type].n : op.type} · click to vote` : '<span style="color:#888">not adjacent: out of range</span>');
+}
+function galDraw() {
+  const s = lastSnap, g = GAL.gx, c = GAL.cv; if (!c || !g || $('map').classList.contains('hide')) return; const x = c.getContext('2d'), T = performance.now() / 1000;
+  x.fillStyle = '#04030a'; x.fillRect(0, 0, 1000, 620); x.globalAlpha = 0.55; x.drawImage(neb, 0, 0, 1000, 620); x.globalAlpha = 1;
+  for (let i = 0; i < 160; i++) { x.fillStyle = i % 9 ? 'rgba(255,255,255,.5)' : '#ffe9c0'; x.fillRect((i * 271) % 1000, (i * 137 + (i % 7) * 31) % 620, i % 13 ? 1 : 2, i % 13 ? 1 : 2); }
+  const N = new Map(GAL.nodes.map(n => [n[0], n])), opNodes = new Map(); if (s && s.opts) for (const o of s.opts) if (o.node != null) opNodes.set(o.node, o);
+  // lanes
+  for (const [a, b] of g.e) { const A = N.get(a), B = N.get(b); if (!A || !B) continue; const live = A[5] !== 'destroyed' && B[5] !== 'destroyed', near = (a === g.at || b === g.at);
+    x.strokeStyle = !live ? 'rgba(120,120,120,.18)' : near ? 'rgba(255,233,160,.75)' : A[5] === 'free' && B[5] === 'free' ? 'rgba(110,230,255,.4)' : 'rgba(255,120,120,.22)'; x.lineWidth = near ? 2.5 : 1.4; x.setLineDash(near ? [8, 6] : []); x.lineDashOffset = -T * 20; x.beginPath(); x.moveTo(A[3], A[4]); x.lineTo(B[3], B[4]); x.stroke(); }
+  x.setLineDash([]);
+  // secret jump intel line to the Source
+  { const A = N.get(g.at), B = N.get(g.src); if (A && B && g.arc !== 'peace' && g.arc !== 'peace2') { x.strokeStyle = g.arc === 'source' ? 'rgba(120,255,200,.8)' : 'rgba(255,60,220,.45)'; x.lineWidth = 2; x.setLineDash([3, 9]); x.lineDashOffset = -T * 40; x.beginPath(); x.moveTo(A[3], A[4]); x.quadraticCurveTo((A[3] + B[3]) / 2, min(A[4], B[4]) - 140, B[3], B[4]); x.stroke(); x.setLineDash([]);
+    x.fillStyle = g.arc === 'source' ? '#8fffd0' : '#ff7ae8'; x.font = 'bold 11px monospace'; x.textAlign = 'center'; x.fillText(g.arc === 'source' ? `ALL ${g.al} ALLIED FLEETS READY → CONFRONT THE SOURCE` : 'SECRET JUMP INTEL → the Source (suicide)', (A[3] + B[3]) / 2, min(A[4], B[4]) - 74); } }
+  // nodes
+  for (const n of GAL.nodes) { const [id, name, kind, nx, ny, st, fl] = n, op = opNodes.get(id), dead = st === 'destroyed', big = kind === 'source' ? 22 : kind === 'secret' ? 15 : 11, col = dead ? '#555' : KIND_COL[kind] || '#9cf';
+    if (kind === 'sun' && !dead) x.drawImage(glow('#ffd24a', 40), nx - 40, ny - 40);
+    if (kind === 'nebula' && !dead) x.drawImage(glow('#a060ff', 34), nx - 34, ny - 34);
+    if (kind === 'source') { x.drawImage(glow(g.arc === 'peace' || g.arc === 'peace2' ? '#7fffd0' : '#ff2ad0', 60), nx - 60, ny - 60); }
+    if (dead) { x.strokeStyle = '#777'; x.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const a = k * 1.05 + id; x.beginPath(); x.moveTo(nx + cos(a) * 4, ny + sin(a) * 4); x.lineTo(nx + cos(a) * (10 + (k % 3) * 4), ny + sin(a) * (10 + (k % 3) * 4)); x.stroke(); } }
+    else { const gr = x.createRadialGradient(nx - big * 0.35, ny - big * 0.35, 1, nx, ny, big); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, col); gr.addColorStop(1, '#101018'); x.fillStyle = gr; x.beginPath(); x.arc(nx, ny, big, 0, TAU); x.fill(); }
+    x.lineWidth = 2.5; x.strokeStyle = dead ? '#444' : st === 'free' ? '#5ff0ff' : st === 'razed' ? '#888' : '#ff4a4a'; x.beginPath(); x.arc(nx, ny, big + 3, 0, TAU); x.stroke();
+    x.fillStyle = dead ? '#666' : '#fff'; x.font = (kind === 'source' ? 'bold 18px' : 'bold 12px') + ' monospace'; x.textAlign = 'center'; x.fillText(KIND_ICON[kind] || '', nx, ny + (kind === 'source' ? 6 : 4));
+    if (fl & 2) for (let k = 0; k < 5; k++) { const a = T * 0.8 + k * 1.26; x.fillStyle = '#ff5ad8'; x.beginPath(); x.arc(nx + cos(a) * (big + 8), ny + sin(a) * (big + 8), 2.6, 0, TAU); x.fill(); }
+    if (fl & 1) { x.fillStyle = (T * 3 | 0) % 2 ? '#ffb030' : '#ff5020'; x.font = 'bold 15px monospace'; x.fillText('!', nx + big + 8, ny - big); }
+    if (op) { const voted = s.my === op.id, pul = 1 + 0.18 * sin(T * 4 + id); x.strokeStyle = voted ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#ffffff'; x.lineWidth = voted ? 3.5 : 2; x.setLineDash([5, 4]); x.lineDashOffset = T * 12; x.beginPath(); x.arc(nx, ny, (big + 9) * pul, 0, TAU); x.stroke(); x.setLineDash([]);
+      const v = s.votes && s.votes[op.id]; if (v) { x.fillStyle = '#ffd24a'; x.font = 'bold 11px monospace'; x.fillText('✓' + v, nx - big - 10, ny - big); } }
+    if (id === GAL.hover) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(nx, ny, big + 16, 0, TAU); x.stroke(); }
+    x.fillStyle = dead ? '#777' : op ? '#ffe9a0' : st === 'free' ? '#bff' : '#d8c8c8'; x.font = (op || kind === 'source' || kind === 'secret' ? 'bold ' : '') + '10px monospace'; x.textAlign = nx > 880 ? 'right' : nx < 110 ? 'left' : 'center'; x.fillText((dead ? '✖ ' : '') + name, nx > 880 ? nx + big : nx < 110 ? nx - big : nx, ny + big + 15); x.textAlign = 'center'; }
+  // you are here
+  { const A = N.get(g.at); if (A) { x.save(); x.translate(A[3], A[4] - 30 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); x.fillStyle = '#7ff'; x.font = 'bold 10px monospace'; x.textAlign = 'center'; x.fillText('YOU', A[3], A[4] - 42); } }
+  // header + log
+  x.textAlign = 'left'; x.fillStyle = '#ffe9a0'; x.font = 'bold 15px monospace'; x.fillText(`${g.g === 2 ? 'GALAXY II · ' : ''}${g.gn}`, 14, 22);
+  x.font = '11px monospace'; x.fillStyle = '#c8b8a0'; x.fillText(`The Resistance vs ${g.foe} · boss: ${g.boss} (${g.sp})`, 14, 38);
+  const arcT = { war: g.bf ? (g.bd ? 'The secret base is destroyed.' : `⚠ SECRET BASE FOUND: they are building a ${g.wpn}. Raid it before it is armed!`) : 'Somewhere on this map a secret base hides. Explore next to it to find it.', cannon: `☠ ${g.boss} FLED and armed the ${g.wpn}: ${g.ds} world${g.ds === 1 ? '' : 's'} destroyed. FINAL STAND NOW!`, source: `${g.boss} is defeated. Gather the ${g.al} allied fleets and confront the Source.`, peace: 'PEACE has broken out. A giant wormhole has opened…', peace2: 'Peace across two galaxies.' }[g.arc] || '';
+  x.fillStyle = g.arc === 'cannon' ? '#ff6a6a' : g.bf && !g.bd ? '#ffb050' : '#9fd8ff'; x.font = 'bold 12px monospace'; x.fillText(arcT, 14, 606);
+  x.textAlign = 'right'; x.font = '10px monospace'; (g.log || []).forEach((t, i) => { x.fillStyle = `rgba(220,210,190,${0.45 + i * 0.12})`; x.fillText(t, 986, 22 + i * 13); });
+  x.textAlign = 'left'; x.font = '9px monospace'; let lx = 14; for (const [k, ic] of Object.entries(KIND_ICON)) { if (k === 'secret' && !g.bf) continue; x.fillStyle = KIND_COL[k]; const lb = ic + ' ' + (D.V15.KINDS[k] || k).replace('Resistance ', '').replace('Kingdom ', ''); x.fillText(lb, lx, 588); lx += x.measureText(lb).width + 12; }
+  if (g.pr === 'jump') {   // the giant wormhole: "Do we go?"
+    const cxp = 500, cyp = 300; x.save(); x.globalAlpha = 0.92; x.drawImage(glow('#9a6aff', 240), cxp - 240, cyp - 240); x.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { const a0 = -T * 1.4 + i * TAU / 12; x.strokeStyle = i % 2 ? 'rgba(180,130,255,.75)' : 'rgba(120,230,255,.6)'; x.lineWidth = 5; x.beginPath(); for (let q = 0; q <= 28; q++) { const f = q / 28, r = 200 * (1 - f) + 18, a = a0 + f * 4.2; q ? x.lineTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8) : x.moveTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8); } x.stroke(); }
+    x.fillStyle = '#000'; x.beginPath(); x.arc(cxp, cyp, 40, 0, TAU); x.fill(); x.restore();
+    x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 30px monospace'; x.fillText('DO WE GO?', cxp, cyp - 220); x.font = '13px monospace'; x.fillStyle = '#d8c8ff'; x.fillText('Peace has broken out. A gigantic wormhole has opened. The whole crew votes below.', cxp, cyp + 240);
+  }
+}
+function v15Frame(dt) { if (!$('map').classList.contains('hide')) galDraw(); for (let i = FX15.length - 1; i >= 0; i--) { FX15[i].t -= dt; if (FX15[i].t <= 0) FX15.splice(i, 1); } }
+const FX15 = [], V15DEMO = [];   // V15DEMO: test-only static enemy shots for the colour screenshot
+function v15World(o, T) {   // beams, tracers, lashes
+  for (const f of FX15) {
+    if (f.k === 'kf') { const a = f.t / 0.22; cx.globalAlpha = a; cx.strokeStyle = famCol('grn', f.v, 0.55, f.p); cx.lineWidth = 2 + f.p * 2; cx.beginPath(); cx.moveTo(f.x1, f.y1); cx.lineTo(f.x2, f.y2); cx.stroke(); cx.globalAlpha = 1; }
+    else if (f.k === 'pcch') { const a = 1 - f.t / f.d; cx.save(); cx.globalAlpha = 0.25 + 0.5 * a; cx.strokeStyle = '#ff3030'; cx.lineWidth = 2 + 8 * a; cx.setLineDash([24, 18]); cx.beginPath(); cx.moveTo(f.x, f.y); cx.lineTo(f.x + cos(f.a) * 5000, f.y + sin(f.a) * 5000); cx.stroke(); cx.setLineDash([]); cx.drawImage(glow('#ff5030', 120 * a + 20), f.x - (120 * a + 20), f.y - (120 * a + 20)); cx.restore(); }
+    else if (f.k === 'pcb') { const a = f.t / 0.7; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineCap = 'round'; for (const [w, c] of [[180, 'rgba(255,60,30,.35)'], [90, 'rgba(255,140,60,.7)'], [30, '#fff6d0']]) { cx.globalAlpha = a; cx.strokeStyle = c; cx.lineWidth = w * (0.6 + 0.4 * a); cx.beginPath(); cx.moveTo(f.x1, f.y1); cx.lineTo(f.x2, f.y2); cx.stroke(); } cx.restore(); }
+    else if (f.k === 'glash') { const a = f.t / 0.6; cx.globalAlpha = a; cx.strokeStyle = '#d070ff'; cx.lineWidth = 6; cx.beginPath(); cx.moveTo(f.x1, f.y1); const mx = (f.x1 + f.x2) / 2 + sin(f.t * 40) * 40, my = (f.y1 + f.y2) / 2 + cos(f.t * 40) * 40; cx.quadraticCurveTo(mx, my, f.x2, f.y2); cx.stroke(); cx.globalAlpha = 1; }
+  }
+}
+function v15Event(e, s) {
+  const k = e[0], nm = n => esc9(String(n || ''));
+  if (k === 'kf') { if (FX15.length < 80) FX15.push({ k: 'kf', x1: e[1], y1: e[2], x2: e[3], y2: e[4], p: tierOf(e[5]), v: floor(random() * 12), t: 0.22 }); if (random() < 0.5) sparks(e[3], e[4], 3, '#ff9af0', 120, 0.3, 1.6); return 1; }
+  if (k === 'pcch') { FX15.push({ k: 'pcch', x: e[1], y: e[2], a: e[3], d: e[4], t: e[4] }); if (gate('pcch', 500)) tone(60, 2.0, 'sawtooth', 0.09, 900); return 1; }
+  if (k === 'pcb') { FX15.push({ k: 'pcb', x1: e[1], y1: e[2], x2: e[3], y2: e[4], t: 0.7 }); shake = max(shake, 22); flash = 0.4; flashC = '#ff6030'; noise(1.2, 0.3, 3000, 60, 'lowpass'); tone(50, 1.2, 'sawtooth', 0.2, 25); return 1; }
+  if (k === 'crush') { ring(e[1], e[2], e[3], 60, 1.0, '#ffb040', 10); ring(e[1], e[2], e[3] * 0.7, 40, 0.8, '#ff4020', 6); shake = max(shake, 10); tone(45, 1.0, 'sine', 0.2, 20); return 1; }
+  if (k === 'spore') { sparks(e[1], e[2], 30, '#d070ff', 260, 0.7, 2.6); tone(300, 0.4, 'triangle', 0.06, 90); return 1; }
+  if (k === 'glash') { FX15.push({ k: 'glash', x1: e[1], y1: e[2], x2: e[3], y2: e[4], t: 0.6 }); toast('🕸 GRAVITY LASH: the Empress drags you in', '#d8a0ff'); tone(140, 0.5, 'sawtooth', 0.08, 50); return 1; }
+  if (k === 'wreloc') { banner('WORMHOLE JUMP<br><span style="font-size:.45em">thrown across the galaxy to ' + nm(e[2]) + ' · new neighbours, new dangers</span>', 3); feedAdd('◎ Wormhole relocated the crew to ' + nm(e[2]), 'w'); return 1; }
+  if (k === 'liberate') { feedAdd('✊ ' + nm(e[2]) + ' liberated from the Kingdom', 'i'); tone(660, 0.3, 'triangle', 0.06, 990); return 1; }
+  if (k === 'nodelost') { feedAdd('✖ ' + nm(e[2]) + ' fell back to the Kingdom', 'w'); toast('✖ ' + nm(e[2]) + ' was lost to the Kingdom', '#f88'); tone(300, 0.4, 'square', 0.05, 120); return 1; }
+  if (k === 'threat') { feedAdd('⚠ The Kingdom is counter-attacking ' + nm(e[2]) + ': defend it or lose it', 'w'); return 1; }
+  if (k === 'infest' || k === 'spread') { feedAdd('🌀 The Space ' + nm(e[3]) + ' ' + (k === 'infest' ? 'infested ' : 'spread to ') + nm(e[2]), 'w'); return 1; }
+  if (k === 'suppress') { feedAdd('🛡 Kingdom purge fleets suppressed the creatures at ' + nm(e[2]), 'i'); return 1; }
+  if (k === 'cleanse') { feedAdd('✔ ' + nm(e[2]) + ' is free of creatures', 'i'); return 1; }
+  if (k === 'basefound') { banner('SECRET BASE FOUND<br><span style="font-size:.45em">' + nm(e[1]) + ': they are building a ' + nm(e[2]) + '. Raid it before it is armed</span>', 3.6); tone(220, 0.8, 'sawtooth', 0.08, 880); return 1; }
+  if (k === 'baseraid') { banner('SECRET BASE DESTROYED<br><span style="font-size:.45em">' + nm(e[1]) + ' will never fire</span>', 3); return 1; }
+  if (k === 'bossflee') { banner('THE BOSS FLED!<br><span style="font-size:.45em">to ' + nm(e[1]) + ' · he is arming the ' + nm(e[2]) + ' and will destroy a world every mission</span>', 4.2); SFX.alarm(); return 1; }
+  if (k === 'pdestroy') { feedAdd('💥 ' + nm(e[2]) + ' was DESTROYED by the ' + nm(e[3]), 'w'); toast('💥 ' + nm(e[2]) + ' destroyed by the ' + nm(e[3]), '#f66'); noise(1.4, 0.2, 1500, 40, 'lowpass'); return 1; }
+  if (k === 'cannondown') { banner('SUPERWEAPON DESTROYED<br><span style="font-size:.45em">the ' + nm(e[1]) + ' is gone and the boss is beaten. Now: the Source</span>', 4); return 1; }
+  if (k === 'bossdown') { banner('THE BOSS IS DEFEATED<br><span style="font-size:.45em">his secret base is already rubble. Rally the fleets for the Source</span>', 3.6); return 1; }
+  if (k === 'fstand') { banner('FINAL STAND<br><span style="font-size:.45em">' + e[2] + ' allied fleets fly with you</span>', 3); return 1; }
+  if (k === 'armada') { banner('THE ARMADA ARRIVES<br><span style="font-size:.45em">' + e[1] + ' allied fleets are already cutting down the swarm</span>', 3.2); return 1; }
+  if (k === 'empress') { banner("EMPRESS VYX'TAL<br><span style=\"font-size:.45em\">Sylith Hive-Throne · spiral spores · gravity lash</span>", 3.4); tone(90, 1.4, 'sawtooth', 0.1, 260); return 1; }
+  if (k === 'pcbase') { toast('☠ The superweapon prototype is here: destroy it before it is armed', '#ff8a6a'); return 1; }
+  if (k === 'peace') { banner(e[1] === 1 ? 'PEACE BREAKS OUT<br><span style="font-size:.45em">the Wicked Kingdom has fallen… and a gigantic wormhole opens</span>' : 'PEACE ACROSS TWO GALAXIES<br><span style="font-size:.45em">the Sylith Hive-Empire has fallen</span>', 5); musicStinger('win'); return 1; }
+  if (k === 'gjump') { banner('GALAXY II<br><span style="font-size:.45em">' + nm(e[2]) + ' · everything is harder here</span>', 4.5); flash = 1; flashC = '#b080ff'; return 1; }
+  if (k === 'gstay') { toast('☮ The crew stays. The wormhole will wait.', '#bdf'); return 1; }
+  return 0;
+}
+// sprites for the v15 enemies and allied warships
+ESPR.pcannon = (g, R) => { const r = 480; const gr = g.createRadialGradient(-140, -140, 30, 0, 0, r); gr.addColorStop(0, '#b8bec6'); gr.addColorStop(0.7, '#4a5058'); gr.addColorStop(1, '#1c1f24'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  g.strokeStyle = '#2a2e34'; g.lineWidth = 6; for (let i = 1; i < 5; i++) { g.beginPath(); g.arc(0, 0, r * i / 5, 0, TAU); g.stroke(); } for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; g.beginPath(); g.moveTo(cos(a) * 120, sin(a) * 120); g.lineTo(cos(a) * r, sin(a) * r); g.stroke(); }
+  greeble(g, R, 500, -r * 0.7, r * 0.7, -r * 0.7, r * 0.7); g.fillStyle = '#16181c'; g.fillRect(0, -70, r + 20, 140); g.fillStyle = '#5a6068'; g.fillRect(40, -54, r - 30, 108); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#ff5a30' : '#ffb060'; g.fillRect(70 + i * 44, -60, 10, 120); }
+  const cg = g.createRadialGradient(0, 0, 10, 0, 0, 150); cg.addColorStop(0, '#fff6d0'); cg.addColorStop(0.3, '#ff7030'); cg.addColorStop(1, 'rgba(120,20,10,0)'); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 150, 0, TAU); g.fill(); };
+ESPR.suncrusher = (g, R) => { const A = 760, B = 300; const gr = g.createLinearGradient(0, -B, 0, B); gr.addColorStop(0, '#3a2a40'); gr.addColorStop(0.5, '#8a6a90'); gr.addColorStop(1, '#2a1a30'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, A, B, 0, 0, TAU); g.fill();
+  g.strokeStyle = '#1a1020'; g.lineWidth = 5; for (let i = -6; i <= 6; i++) { g.beginPath(); g.ellipse(0, 0, A * (1 - abs(i) / 8), B, 0, 0, TAU); g.stroke(); } greeble(g, R, 700, -A * 0.85, A * 0.85, -B * 0.7, B * 0.7, 'rgba(0,0,0,.35)', 'rgba(255,200,255,.18)');
+  for (const sx of [-1, 1]) { g.fillStyle = '#20141e'; g.beginPath(); g.moveTo(A * 0.9 * sx, -60); g.lineTo(A * 1.04 * sx, 0); g.lineTo(A * 0.9 * sx, 60); g.closePath(); g.fill(); }
+  const cg = g.createRadialGradient(0, 0, 10, 0, 0, 200); cg.addColorStop(0, '#fff'); cg.addColorStop(0.25, '#ffd24a'); cg.addColorStop(0.6, 'rgba(255,120,30,.5)'); cg.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 200, 0, TAU); g.fill(); };
+ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline insectoid hive-throne
+  for (let i = 0; i < 6; i++) { const a = PI * 0.25 + i * PI * 0.1; for (const sy of [-1, 1]) { g.strokeStyle = '#5a2a70'; g.lineWidth = 16 - i; g.beginPath(); g.moveTo(cos(a) * 60, sy * sin(a) * 60); g.quadraticCurveTo(cos(a) * 220, sy * sin(a) * 260, cos(a + 0.6) * 300 - 120, sy * sin(a) * 250); g.stroke(); } }
+  const gr = g.createRadialGradient(-60, -40, 10, 0, 0, A); gr.addColorStop(0, '#ffd0ff'); gr.addColorStop(0.35, '#b050e0'); gr.addColorStop(0.75, '#4a1a6a'); gr.addColorStop(1, '#1a0828'); g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, A * 0.82, B * 0.78, 0, 0, TAU); g.fill();
+  for (let i = 0; i < 26; i++) { const a = R() * TAU, d = R() * 0.7, x = cos(a) * A * d, y = sin(a) * B * d, s = 10 + R() * 22; g.fillStyle = R() < 0.5 ? 'rgba(120,255,240,.7)' : 'rgba(255,120,255,.65)'; g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * 0.4, y); g.lineTo(x, y + s); g.lineTo(x - s * 0.4, y); g.closePath(); g.fill(); }
+  g.fillStyle = '#2a0a3a'; g.beginPath(); g.ellipse(A * 0.62, 0, 70, 50, 0, 0, TAU); g.fill(); for (const sy of [-1, 1]) { g.fillStyle = '#7ffff0'; g.beginPath(); g.arc(A * 0.7, sy * 22, 11, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(A * 0.72, sy * 20, 4, 0, TAU); g.fill(); }
+  g.strokeStyle = '#d090ff'; g.lineWidth = 6; for (const sy of [-1, 1]) { g.beginPath(); g.moveTo(A * 0.78, sy * 30); g.quadraticCurveTo(A * 1.0, sy * 70, A * 0.95, sy * 120); g.stroke(); } };
+ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
+ASPR.aw = () => playerSprite(2);
+
+window.TSS = { worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();

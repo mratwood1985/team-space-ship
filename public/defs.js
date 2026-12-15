@@ -1,7 +1,7 @@
 // Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 14;
+const VERSION = 15;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
@@ -451,6 +451,35 @@ const V13 = {
     out[0] = x; out[1] = y; out[2] = a + (w > 0 ? PI / 2 : -PI / 2); out[3] = h(i, s, 6) < 0.72 ? 0 : h(i, s, 6) < 0.95 ? 1 : 2; return out;
   },
 };
+// ---------- v15: galaxy map campaign, secret bases, second galaxy ----------
+{
+  const cPorts = []; for (let i = 0; i < 22; i++) { const a = i / 22 * 2 * PI, w = ['las', 'flak', 'msl', 'las', 'ion'][i % 5]; cPorts.push(P_(Math.cos(a) * 470, Math.sin(a) * 470, a, 1.4, w === 'flak' ? 620 : 880, w, 'Cannon Battery ' + (i + 1))); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 2 * PI + PI / 4; cPorts.push(P_(Math.cos(a) * 220, Math.sin(a) * 220, a, PI, 760, 'msl', 'Capacitor ' + (i + 1))); }
+  const eP = []; for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * PI, w = ['msl', 'las', 'ion', 'flak'][i % 4]; eP.push(P_(Math.cos(a) * 250, Math.sin(a) * 175, a, 1.3, w === 'ion' ? 900 : 760, w, ['Spore Launcher', 'Bio-Battery', 'Crystal Lance', 'Thorn Flak'][i % 4] + ' ' + (i + 1))); }
+  const sP = []; for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, w = ['las', 'msl', 'flak', 'las', 'ion', 'msl'][i % 6]; sP.push(P_(Math.cos(a) * 740, Math.sin(a) * 290, a, 1.3, w === 'flak' ? 620 : 840, w, 'Crusher Battery ' + (i + 1))); }
+  for (let i = 0; i < 6; i++) sP.push(P_(-500 + i * 200, 0, i % 2 ? -PI / 2 : PI / 2, PI, 760, 'ion', 'Gravity Spine ' + (i + 1)));
+  ETYPES.push(
+    { id: 'empress', n: "Empress Vyx'tal of the Sylith", sz: 3, r: 270, hp: 1, sh: 520, spd: 34, want: 760, minL: 99, cr: 600, mp: 1, php: 56, hull: { k: 'ell', a: 270, b: 190 }, ports: eP },   // 36: galaxy-2 boss (insectoid crystal species)
+    { id: 'suncrusher', n: 'Sun Crusher', sz: 3, r: 780, hp: 1, sh: 300, spd: 10, want: 900, minL: 99, cr: 900, mp: 1, php: 52, fix: 1, mega: 1, hull: { k: 'ell', a: 760, b: 300 }, ports: sP },   // 37: galaxy-2 superweapon
+    { id: 'pcannon', n: 'Worldbreaker Planet Cannon', sz: 3, r: 520, hp: 1, sh: 260, spd: 0, want: 0, minL: 99, cr: 800, mp: 1, php: 48, fix: 1, hull: { k: 'circ', r: 480 }, ports: cPorts }   // 38: galaxy-1 superweapon
+  );
+}
+const V15 = {
+  EMPRESS: 36, CRUSHER: 37, PCANNON: 38,
+  KINDS: { haven: 'Resistance Haven', planet: 'Planet', station: 'Space Station', convoy: 'Convoy Lane', sector: 'Patrol Sector', nebula: 'Nebula', sun: 'Star System', mine: 'Mining Colony', belt: 'Asteroid Belt', outpost: 'Kingdom Outpost', secret: 'SECRET BASE', source: 'THE SOURCE' },
+  KIND_W: [['planet', 30], ['station', 12], ['convoy', 8], ['sector', 10], ['nebula', 9], ['sun', 7], ['mine', 7], ['belt', 9], ['outpost', 8]],
+  KIND_TYPES: { haven: ['defend'], planet: ['defend', 'hostages', 'passengers', 'pirates'], station: ['station', 'defend2', 'siege'], convoy: ['escort'], sector: ['pirates', 'survival', 'bombrun'], nebula: ['pirates', 'flagship'], sun: ['pirates', 'flagship'], mine: ['bombrun', 'pirates'], belt: ['passengers', 'pirates'], outpost: ['wellstation', 'station', 'siege'] },
+  KIND_MOD: { nebula: 'nebula', mine: 'rad', belt: 'asteroids', sun: 'none', planet: 'none', station: 'none', outpost: 'wells', sector: 'none', convoy: 'none', haven: 'none' },
+  GAL: [null,
+    { name: 'The Vexmoor Reach', foe: 'the Wicked Kingdom', boss: 'the Drowned King', species: 'Saurian', weapon: 'Worldbreaker planet cannon', wkind: 'planet', N: 26 },
+    { name: 'The Sylith Expanse', foe: 'the Sylith Hive-Empire', boss: "Empress Vyx'tal", species: 'Sylith (insectoid crystal)', weapon: 'Sun Crusher', wkind: 'sun', N: 30 }],
+  G2_HP: 1.5, G2_EN: 1.3, G2_LV: 3, DISC_P: 0.55, SPREAD_P: 0.3, BOSS2_AT: 8
+};
+MTYPES.jump = { n: 'The Great Wormhole', d: 'Peace has broken out. A gigantic wormhole has opened to another galaxy. Do we go?', adv: 1, v13: 1 };
+MTYPES.stay = { n: 'Stay and keep the peace', d: 'Stay in this galaxy for now. The wormhole will still be there.', adv: 1, v13: 1 };
+MTYPES.cannonbase = { n: 'Raid the Secret Base', d: 'The Kingdom is researching a planet-destroying weapon here. Destroy the prototype before it is ever armed', adv: 1, v13: 1 };
+MTYPES.cannon = { n: 'FINAL STAND', d: 'Every allied fleet you liberated flies with you. Destroy the armed superweapon and the boss before more worlds die', adv: 1, v13: 1 };
+MTYPES.finale2 = { n: 'The Sylith Empress', d: "Face Empress Vyx'tal: spiral spore barrages and a gravity lash that drags you into her thorns", adv: 1, v13: 1 };
 MTYPES.exterm = { n: 'Exterminate the Space Creatures', d: 'Invade their hive: destroy every Hive and the swarm guarding it to wipe this race out', adv: 1, v13: 1 };
 MTYPES.fleet = { n: 'FLEET ASSAULT', d: 'SUICIDE MISSION: thousands of ships circle the motherships of a gigantic enemy homebase. Only a fully upgraded ship can even partially survive', adv: 1, v13: 1 };
 function engPortsFor(T) {
@@ -468,7 +497,7 @@ ETYPES.forEach(T => {
 });
 const TREE_SHAPE = [5, 4, 3, 3, 3];
 
-const out = { V13, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
+const out = { V13, V15, SHIELD_HP0, BASE_SPD, SUPPORT, ABIL_KEYS, ABIL_ACTS, migrateGot, rowUnlocked, nodeOwned, pyrCanBuy, engPortsFor, isEngPort, TREE_SHAPE, ION_STUN, ION_COST, ION_CD, NSEC, HULL_T, secRole, secSlot, secLocal, HULL_PER_METAL, ELITE, PORT_UPS, PU_HP, PORT_SLOTS, STATION_TYPES, isStation, HAZ, WELL, puVal, VERSION, MONEY_MULT, RR_CFG, RR_NAMES, BOMB_CFG, ARENA, EFIRE_WEAK_LV, EFIRE_WEAK, REPAIR_CFG, ABS, ABSX, statLine, fxLines, ROLES, RNAME, RSHORT, PORT_NAMES, TREE_OF, NODE_COST, infCost, PORT_COST, portUpCost, PORT_MAX_LV, MK_COST, MK_NAMES, CORE_RATE, SHIELD_ARC0, SHIELD_ARC_MAX, SHIELD_DOWN,
   PU_DBL, GUN5, portUps, GEO, secIdx, FX, fxText, ABIL, INNATE, TREES, pyrAllowed, treeStats, infCap, BOT_PORTS, BOT_PATH, DIFFS, MTYPES, WEAP, ETYPES, PLANET_A, PLANET_B, PLANET_C, PLANET_K };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.DEFS = out;
 })(this);

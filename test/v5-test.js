@@ -73,7 +73,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   const pin = setInterval(() => dev({ op: 'ship', v: { x: 0, y: 0 } }), 250);   // thr 0 means the default 0.65 on the wire, so keep the ship parked by hand
   const allPk = await until(() => E.last.pk.length === 0, 28000); clearInterval(pin);
   check(allPk, 'drone/ship collect every dropped chip (ship parked, chips 380-460 px away)'); E.cfg = { thr: 0.65 };
-  dev({ op: 'spawn', type: 1, a: 0.5, d: 420, L: 2, static: 1 }); E.droneBeam = 0; await sleep(6000);
+  dev({ op: 'ship', v: { x: 0, y: 0, vx: 0, vy: 0, hull: 20 } }); dev({ op: 'spawn', type: 1, a: 0.5, d: 420, L: 2, static: 1 }); E.droneBeam = 0; await until(() => E.droneBeam > 3, 20000);
   check(E.droneBeam > 3, `drone fires its short laser beam at enemies (${E.droneBeam} beam samples)`);
   // ---- port switching ----
   dev({ op: 'hurt', k: [3, 4] }); dev({ op: 'ship', v: { hull: 20 } }); await sleep(400);

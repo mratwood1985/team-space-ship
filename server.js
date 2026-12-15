@@ -704,7 +704,7 @@ class Room {
           else if (p.id === 'beam') this.fireBeam(p.k, qx, qy, na, 3 * dmgM * (1 + PU('dmg')) * this.crewM(gi), brk * (1 + PU('cutter')), 330 * (1 + PU('range')));
           else if (p.id === 'sniper' && (s.gp[p.k] || 0) <= 0) { // v6 Sniper Turret: slow, very fast bright rail shot, high damage, pierces
             s.gp[p.k] = 2.6 * (1 - PU('reload')) / rm; const sd = dmgM * 3.4 * (1 + PU('dmg')) * (random() < PU('crit') ? 2 : 1);
-            this.addBolt(qx + cos(na) * 16, qy + sin(na) * 16, na, 1900, sd, 1 + round(PU('pierce')), 5, 0.85 * (1 + this.S(gi, 'range') * 0.5), 0, brk * 1.4); this.ev('snp', round(qx), round(qy)); }
+            this.addBolt(qx + cos(na) * 16, qy + sin(na) * 16, na, 1900, sd, 1 + round(PU('pierce')), gi === GUNL ? 8 : 5, 0.85 * (1 + this.S(gi, 'range') * 0.5), 0, brk * 1.4); this.ev('snp', round(qx), round(qy)); }
           else if (p.id === 'laser' && (s.gp[p.k] || 0) <= 0) { // v6 extra Laser Cannon: same shot as the starting cannon
             s.gp[p.k] = 1 / (rate * (1 + PU('rof'))); const nb = 1 + round(PU('twin')), lf = life * (1 + PU('range'));
             for (let q = 0; q < nb; q++) { const o = (q - (nb - 1) / 2) * 8; this.addBolt(qx + cos(na) * 12 - sin(na) * o, qy + sin(na) * 12 + cos(na) * o, na, BOLT_SPD, dmgM * (1 + PU('dmg')) * (random() < crit ? 2 : 1), this.S(gi, 'pierce'), gk, lf, pd, brk); } }
@@ -1473,4 +1473,5 @@ function start() {
 }
 if (require.main === module) start();
 require('./v13.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, ARENA, SHIELD_DOWN, NSEC, KAMI, isStation, BOLT_SPD });
+require('./v15.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, BOLT_SPD });
 module.exports = { Room, buy, botSpend, rooms };

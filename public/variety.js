@@ -30,7 +30,9 @@
     'ev:wsw': 'wormhole swirl', 'ev:emp': 'EMP', 'ev:spulse': 'shield pulse', 'ev:rv': 'restart vote', 'ev:rfl': 'reflect', 'ev:mboom': 'volatile blast', 'ev:pot': 'space potato', 'ev:latch': 'potato latch',
     'ev:chew': 'potato chew', 'ev:bite': 'creature bite', 'ev:grab': 'tongue grab', 'ev:tongue': 'tongue lash', 'ev:tcut': 'tongue cut', 'ev:hyper': 'hyperspace tear', 'ev:worm': 'wormhole open', 'ev:wormin': 'wormhole sucked in',
     'ev:ionw': 'ionic wave', 'ev:ionhit': 'ionic hit', 'ev:flare0': 'solar flare', 'ev:fire': 'ship on fire', 'ev:ext': 'fire extinguished', 'ev:hivek': 'hive destroyed', 'ev:exterm': 'race exterminated', 'ev:swk': 'swarm kill',
-    'ev:fleetno': 'fleet vote failed', 'ev:dlg': 'dialogue blip', 'ev:comm': 'comm blip', 'ev:finn': 'Finn callout blip', 'ev:lowhull': 'low-hull alarm', 'ev:geiger': 'radiation geiger', 'ev:wind': 'nebula wind', misc: 'any other blip'
+    'ev:fleetno': 'fleet vote failed', 'ev:dlg': 'dialogue blip', 'ev:comm': 'comm blip', 'ev:finn': 'Finn callout blip', 'ev:lowhull': 'low-hull alarm', 'ev:geiger': 'radiation geiger', 'ev:wind': 'nebula wind',
+    'ev:pcch': 'planet cannon charge', 'ev:pcb': 'planet cannon beam', 'ev:crush': 'sun crusher pulse', 'ev:spore': 'empress spores', 'ev:glash': 'gravity lash', 'ev:liberate': 'world liberated', 'ev:nodelost': 'world lost',
+    'ev:basefound': 'secret base found', 'ev:pdestroy': 'world destroyed', 'ev:empress': 'empress arrives', misc: 'any other blip'
   };
   // 12 structural profiles: they change waveform, pitch envelope, filters, layers and noise, not just pitch.
   const SFX_PROFILES = [

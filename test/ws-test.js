@@ -37,7 +37,7 @@ async function until(fn, ms) { const d = Date.now() + ms; while (Date.now() < d)
   c.send({ t: 'role', role: 3 }); await sleep(500); check(c.me.role === 3, 'Cara switched to Engineer (took a bot seat)');
   c.send({ t: 'role', role: 0 }); await sleep(400); check(c.me.role === 3, 'Cara cannot steal the human Pilot seat');
   await until(() => b.last && b.last.ph === 'map', 8000);
-  check(b.last.ph === 'map' && b.last.opts.length === 5, `star map offers ${b.last.opts && b.last.opts.length} missions (1 main + 4 sides): ` + (b.last.opts || []).map(o => o.type + '/' + ['E', 'N', 'H', 'X'][o.diff] + '@' + o.planet.name + ':' + o.planet.kind).join(', '));
+  check(b.last.ph === 'map' && b.last.opts.length >= 3 && b.last.opts.some(o => o.kind === 'main'), `v15 galaxy map offers ${b.last.opts && b.last.opts.length} missions (1 main + adjacent sides + the Source): ` + (b.last.opts || []).map(o => o.type + '/' + ['E', 'N', 'H', 'X'][o.diff] + '@' + o.planet.name + ':' + o.planet.kind).join(', '));
   check(b.last.opts.every(o => D.PLANET_K.includes(o.planet.kind)), 'every planet has one of the ' + D.PLANET_K.length + ' realistic kinds');
   check(b.last.pw === 1 && Array.isArray(b.last.wait), `v9: every vote weighs 1 (pw=${b.last.pw}), waiting list ${JSON.stringify(b.last.wait)}`);
   const opt = b.last.opts.find(o => o.type === 'pirates' || o.type === 'defend') || b.last.opts[0], other = b.last.opts.find(o => o !== opt);

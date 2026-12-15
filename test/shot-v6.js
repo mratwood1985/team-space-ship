@@ -68,9 +68,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const respawn = setInterval(() => { dev({ op: 'spawn', type: 4, a: Math.PI + (Math.random() - 0.5) * 0.8, d: 440, L: 3, static: 1, hpx: 8 }); dev({ op: 'spawn', type: 3, a: -1.6 + (Math.random() - 0.5) * 2, d: 600, L: 4, hpx: 3 }); dev({ op: 'ship', v: { inv: 999 } }); }, 2500);
   await G.evaluate(() => TSS.setZ(0.8)); await E.evaluate(() => TSS.setZ(1.6));
   const [sn] = await Promise.all([
-    grab(G, '[...TSS.bolts.values()].some(b => b.kind === 5)', '8-sniper-turret-shot', 40000),
+    grab(G, '[...TSS.bolts.values()].some(b => b.kind === 5 || b.kind === 8)', '8-sniper-turret-shot', 40000),
     grab(E, 'TSS.cur.eb.some(b => b[4] === 1 && Math.hypot(b[1] - TSS.cur.x, b[2] - TSS.cur.y) < 300)', '3a-enemy-missile-zoom', 40000)]);
-  await sleep(200); const sn2 = await grab(G, '[...TSS.bolts.values()].some(b => b.kind === 5)', '8b-sniper-turret-shot-2', 20000);
+  await sleep(200); const sn2 = await grab(G, '[...TSS.bolts.values()].some(b => b.kind === 5 || b.kind === 8)', '8b-sniper-turret-shot-2', 20000);
   const pr = await grab(E, 'TSS.cur.pp.some(p => p[4] === 0 && Math.hypot(p[1] - TSS.cur.x, p[2] - TSS.cur.y) < 300)', '3c-player-rocket-zoom', 30000);
   clearInterval(respawn); console.log('sniper', sn, sn2, 'rocket', pr); await G.mouse.up(); await G.evaluate(() => TSS.setZ(0.9)); await E.evaluate(() => TSS.setZ(0.9));
 
