@@ -174,7 +174,8 @@ module.exports = function install(Room, H) {
     for (const n of G.nodes) if (n.thr && n.st === 'free' && n.id !== G.at) { if (n.thr >= 2) { n.st = 'kingdom'; n.thr = 0; this.ev('nodelost', n.id, n.name); this.galLog(n.name + ' was retaken by the Kingdom'); } else n.thr++; }
     if (random() < 0.35) { const cand = G.nodes.filter(n => n.st === 'free' && n.id !== G.at && !n.thr && n.adj.some(j => G.nodes[j].st === 'kingdom')); if (cand.length) { const t = pick(cand); t.thr = 1; this.ev('threat', t.id, t.name); } }
     if (G.armed && G.arc === 'cannon') {   // the armed superweapon destroys a world every turn
-      const wk = V.GAL[G.g].wkind, tg = G.nodes.filter(n => n.st !== 'destroyed' && n.id !== G.at && n.kind !== 'source' && n.kind !== 'secret' && n.kind !== 'haven' && (n.kind === wk || n.kind === 'planet'));
+      const wk = V.GAL[G.g].wkind; let tg = G.nodes.filter(n => n.st !== 'destroyed' && n.id !== G.at && n.kind !== 'source' && n.kind !== 'secret' && n.kind !== 'haven' && (n.kind === wk || n.kind === 'planet'));
+      if (tg.length === 0) tg = G.nodes.filter(n => n.st !== 'destroyed' && n.id !== G.at && n.kind !== 'source' && n.kind !== 'secret' && n.kind !== 'haven');   // no worlds of that kind left: it turns on the other locations
       if (tg.length) { const t = pick(tg.filter(n => n.kind === wk).length ? tg.filter(n => n.kind === wk) : tg); t.st = 'destroyed'; t.inf = -1; t.thr = 0; G.destroyed++; this.ev('pdestroy', t.id, t.name, V.GAL[G.g].weapon); this.galLog(t.name + ' was destroyed by the ' + V.GAL[G.g].weapon); }
     }
     this.galSpread();
