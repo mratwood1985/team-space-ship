@@ -22,6 +22,19 @@ function loadFiles() {
     }
   };
   walk(PUB, '');
+  // v18.1: serve the four client scripts as one bundle so a flaky tunnel can't drop one of them mid-load (game started half-loaded with no crew)
+  const mk = (b, type) => ({ raw: b, gz: zlib.gzipSync(b, { level: 9 }), bin: false, type, etag: '"' + crypto.createHash('md5').update(b).digest('hex').slice(0, 12) + '"' });
+  const SCR = ['defs.js', 'variety.js', 'story.js', 'game.js'];
+  if (f2['/index.html'] && SCR.every(n => f2['/' + n])) {
+    const bun = mk(Buffer.from(SCR.map(n => '// ---- ' + n + ' ----\n' + f2['/' + n].raw.toString('utf8')).join('\n;\n') + '\n;try{sessionStorage.removeItem("tssRl")}catch(e){}\n'), MIME['.js']); f2['/bundle.js'] = bun;
+    let html = f2['/index.html'].raw.toString('utf8');
+    const tags = SCR.map(n => '<script src="' + n + '"></script>');
+    if (tags.every(t => html.includes(t))) {
+      html = html.replace(tags[0], '<script src="bundle.js?v=' + bun.etag.replace(/"/g, '') + '" onerror="if(!sessionStorage.tssRl){sessionStorage.tssRl=1;setTimeout(function(){location.reload()},800)}"></script>');
+      for (const t of tags.slice(1)) html = html.replace(t + '\n', '').replace(t, '');
+      f2['/index.html'] = mk(Buffer.from(html), MIME['.html']);
+    }
+  }
   f2['/'] = f2['/index.html']; files = f2;
 }
 loadFiles();
