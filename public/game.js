@@ -1398,6 +1398,9 @@ function drawHUD(o, T) {
 // ================= v7: story, roster, comms, voice, alarm, ion/stun visuals =================
 const ST = window.STORY, FINN = ST.CREW[REPAIR];
 const portraitSrc = id => 'img/' + id + '.webp';
+// v18c: free tunnels sometimes drop image requests (502) - retry failed images a few times so portraits never go missing
+const imgRetry = el => { const n = +(el.dataset.rt || 0); if (n >= 5 || !el.src || el.src.startsWith('data:')) return; el.dataset.rt = n + 1; const base = el.src.replace(/[?&]rt=\d+$/, ''); setTimeout(() => { el.src = base + (base.includes('?') ? '&' : '?') + 'rt=' + (n + 1); }, 400 + 600 * n); };
+window.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG') imgRetry(t); }, true);
 function faceHtml(w, size) { return w.img ? `<img src="${portraitSrc(w.img)}" alt="" width="${size}" height="${size}">` : `<div style="width:${size}px;height:${size}px;display:grid;place-items:center;font-size:${size * 0.5}px;border:2px solid ${w.col};border-radius:8px;background:#0a1410;flex:none">${w.id === 'cmd' || w.name === 'Command' ? '★' : '🐊'}</div>`; }
 // ----- roster (opening page) -----
 (function buildRoster() {
@@ -1530,7 +1533,7 @@ function v7Frame(dt, o) {
 // ----- v8: the player's character portrait, framed with their name, sitting on top of the hull panel (bottom-left). Falls back to the right of the panel when there is no room above it (short phone screens). -----
 const hpImgs = {};
 function hudPortrait(bx, by, bw, W, H, sh) {
-  const c = ST.CREW[me.role]; if (!c) return; let im = hpImgs[c.img]; if (!im) { im = hpImgs[c.img] = new Image(); im.src = portraitSrc(c.img); } if (!im.complete || !im.naturalWidth) return;
+  const c = ST.CREW[me.role]; if (!c) return; let im = hpImgs[c.img]; if (!im) { im = hpImgs[c.img] = new Image(); im.onerror = () => imgRetry(im); im.src = portraitSrc(c.img); } if (!im.complete || !im.naturalWidth) return;
   const ps = H < 560 ? 48 : 72, tw = 150, pTop = by - 24, topFree = H < 700 ? 150 : 138;
   let x = bx - 8, y = pTop - ps - 8; if (y < topFree) { x = bx + bw + 16; y = pTop + 128 - ps; }   // no vertical room: dock beside the panel instead
   const crit = sh.h / sh.hm <= 0.1 && !sh.dead, hurt = sh.st > 0, col = crit ? ((performance.now() / 200 | 0) % 2 ? '#ff5a5a' : '#ffb0b0') : hurt ? '#7fd0ff' : c.col;
