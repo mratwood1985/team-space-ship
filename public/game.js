@@ -2472,8 +2472,14 @@ function galSetup() {
   $('galz').onclick = () => { galStep(1); SFX.ui(); }; $('galx').onclick = () => { galStep(-1); SFX.ui(); };
   bar.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { galLevel(b.dataset.lv, true); SFX.ui(); });
   const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };
-  const hit = ev => { const [x, y] = pos(ev); let best = null, bd = 1e9; for (const t of GV.hit) { const d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d < t.r * t.r && d < bd) { bd = d; best = t; } } return best; };
-  c.onmousemove = ev => { const t = hit(ev); if ((t && t.key) !== (GV.hov && GV.hov.key)) { GV.hov = t; GAL.hover = t && t.id != null ? t.id : -1; galTip(); GALS.last = 0; } };
+  const hit = ev => { const [x, y] = pos(ev); const rc = c.getBoundingClientRect(), u = 1000 / max(1, rc.width);   // u = map units per CSS px
+    for (let i = GV.hit.length - 1; i >= 0; i--) { const t = GV.hit[i], b = t.box; if (b && x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3]) return t; }   // v18b: the whole info box is clickable
+    let best = null, bd = 1e9, bo = null, bdo = 1e9;
+    for (const t of GV.hit) { if (t.box) continue; const r = t.css && GV.mode === 'sys' ? max(t.r, 28 * u) : t.r, d = (t.x - x) ** 2 + (t.y - y) ** 2; if (d >= r * r) continue;
+      if (t.op) { if (d < bd) { bd = d; best = t; } } else if (!t.weak && d < bdo) { bdo = d; best = bo = t; } }
+    return best || bo; };
+  c.onmousemove = ev => { const t = hit(ev); c.style.cursor = t ? 'pointer' : 'default'; if ((t && t.key) !== (GV.hov && GV.hov.key)) { GV.hov = t; GAL.hover = t && t.id != null ? t.id : -1; galTip(); GALS.last = 0; } };
+  c.onmouseleave = () => { if (GV.hov) { GV.hov = null; GAL.hover = -1; galTip(); GALS.last = 0; } };
   c.onclick = ev => galAct(hit(ev));
   c.addEventListener('wheel', ev => { ev.preventDefault(); galStep(ev.deltaY > 0 ? 1 : -1); }, { passive: false });
   galBar();
@@ -2497,7 +2503,7 @@ function opLine(op) { const M = MTYPES[op.type] || { n: op.type }; return op.tit
 function galTip() {
   const g = GAL.gx, s = lastSnap, el = $('galtip'); if (!g || !el) return; const t = GV.hov;
   const ctrl = `<b>${esc9(g.gn)}</b> · the Resistance vs ${esc9(g.foe)}${g.ds ? ' · <span style="color:#f66">' + g.ds + ' worlds destroyed</span>' : ''}`;
-  if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet, belt, station or convoy is a mission (its card is next to it). Jump gates at the edge lead to the next systems. Click one to vote.' : GV.mode === 'sec' ? 'Star systems and deep-space sites of this sector, joined by jump lines. Click a marked one to vote, your own to open its system map.' : 'The whole galaxy turns slowly. Sectors are tinted by who controls them (as far as you know). Click a sector to open it.') + ' · Z zoom out · X zoom in</span>'; return; }
+  if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet, belt, station or convoy is a mission (its info box is at the side, joined by a dotted line). Click the planet or its box to vote. Jump gates at the edge lead to the next systems. Click one to vote.' : GV.mode === 'sec' ? 'Star systems and deep-space sites of this sector, joined by jump lines. Click a marked one to vote, your own to open its system map.' : 'The whole galaxy turns slowly. Sectors are tinted by who controls them (as far as you know). Click a sector to open it.') + ' · Z zoom out · X zoom in</span>'; return; }
   if (t.op) { const op = t.op, M = MTYPES[op.type] || { n: op.type, d: '' }, v = (s.votes && s.votes[op.id]) || 0;
     el.innerHTML = `<b class="y">${esc9(opLine(op))}</b> · ${op.kind === 'main' ? '★ MAIN' : '◇ SIDE'} · <span class="d${op.diff}">${DIFFS[op.diff].n}</span> · Lv ${op.level} · ${esc9(M.n)}${op.hard ? ' · <b style="color:#f66">HEAVILY DEFENDED</b>' : ''}<br><span class="small">${M.d || ''}${op.mod && op.mod !== 'none' ? ' · ' + (MODL[op.mod] || '☄ ' + op.mod) : ''} · ${op.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '%'} · Reward ×${DIFFS[op.diff].m}</span>${v13Card(op)}<br>${s.my === op.id ? '<b style="color:#ffd24a">✓ your vote</b>' : '<b>click to vote</b>'}${v ? ' · ' + v + ' vote' + (v > 1 ? 's' : '') : ''}`; return; }
   if (t.k === 'sector') { const sc = g.sec[t.id]; el.innerHTML = `<b style="color:${CTL_COL[sc[4]]}">${esc9(sc[1])}</b> · ${CTL_N[sc[4]]}${t.id === g.sec0 ? ' · <b style="color:#7ff">YOU ARE HERE</b>' : ''}${sc[6] ? '<br><b style="color:#5ffff0">▣ Tessarine Lattice space</b><span class="small"> · heavy cube-ship presence: rockets, missiles and bombs deflect, use lasers and ion</span>' : ''}<br><span class="small">click to open the sector map</span>`; return; }
@@ -2573,11 +2579,12 @@ function panelSpr(op, jump) {
 // ---- level 1: the STAR SYSTEM ----
 function sysGeo(g) { const y = g.sys; let mR = 0; for (const p of y.p) mR = max(mR, p[3] + p[2] * 2); for (const q of y.pl) mR = max(mR, q[4] + 10);
   const k = min(400 / mR, 1.5); return { cx: 500, cy: 318, k, sq: 0.42 }; }
-function sysPlanet(G, p, T) { const a = p[4] + T * TAU / (p[5] * 0.5); return [G.cx + cos(a) * p[3] * G.k, G.cy + sin(a) * p[3] * G.k * G.sq, a]; }
+// v18b: planets sit still at their own fixed angle (no more orbiting: they were hard to click)
+function sysPlanet(G, p, T) { const a = p[4]; return [G.cx + cos(a) * p[3] * G.k, G.cy + sin(a) * p[3] * G.k * G.sq, a]; }
 const prad = (G, p) => clamp(p[2] * (0.85 + G.k * 0.8), 5, 50);
 function sysStatic(x, g, s) {
   galBg(x); const y = g.sys, G = sysGeo(g); x.lineWidth = 1;
-  for (const p of y.p) { x.strokeStyle = p[11] === 'ok' ? 'rgba(150,170,220,.22)' : 'rgba(255,90,60,.16)'; x.setLineDash(p[11] === 'ok' ? [] : [4, 6]); x.beginPath(); x.ellipse(G.cx, G.cy, p[3] * G.k, p[3] * G.k * G.sq, 0, 0, TAU); x.stroke(); }
+  // v18b: no orbit rings any more (planets no longer travel on them)
   x.setLineDash([]); const R = rng(g.at * 31 + 7);
   for (const q of y.pl) if (q[0] === 'belt') for (let i = 0; i < 260; i++) { const a = R() * TAU, rr = q[4] * G.k * (0.94 + R() * 0.12); x.fillStyle = R() < 0.3 ? '#a89880' : '#6a6058'; const z = 0.8 + R() * 1.6; x.fillRect(G.cx + cos(a) * rr, G.cy + sin(a) * rr * G.sq, z, z); }
   if (y.dead) { x.drawImage(glow('#5a3a6a', 60), G.cx - 60, G.cy - 60); x.fillStyle = '#000'; x.beginPath(); x.arc(G.cx, G.cy, 16, 0, TAU); x.fill(); x.strokeStyle = '#a070ff'; x.lineWidth = 2; x.beginPath(); x.arc(G.cx, G.cy, 18, 0, TAU); x.stroke(); }
@@ -2585,15 +2592,80 @@ function sysStatic(x, g, s) {
   galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${GAL.here ? GAL.here[1] : ''} system`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} of ${y.p.length} planet${y.p.length === 1 ? '' : 's'} left${y.dead ? ' · ☠ the sun was crushed' : ''} · sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : '?'}`);
   galArc(x, g);
 }
+// ---- v18b: fixed, well-spread system layout (planets, places, gates, mission info boxes) ----
+const LAY = { key: '', L: null };
+const PNL_W = 214, PNL_H = v => v ? 60 : 50;
+function layRectHit(a, b, pad) { pad = pad || 0; return a[0] < b[0] + b[2] + pad && b[0] < a[0] + a[2] + pad && a[1] < b[1] + b[3] + pad && b[1] < a[1] + a[3] + pad; }
+function laySegRect(x0, y0, x1, y1, r) {   // does the segment touch the rect (sampled)
+  for (let k = 0; k <= 24; k++) { const f = k / 24, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f; if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) return true; } return false; }
+function sysLayout(g, s) {
+  const y = g.sys, G = sysGeo(g), opts = optsOf(), voteKey = opts.map(o => o.id + ':' + ((s.votes && s.votes[o.id]) || 0)).join(',');
+  const key = g.at + '|' + g.g + '|' + voteKey + '|' + y.p.map(p => p[11]).join('') + '|' + y.pl.length;
+  if (LAY.key === key && LAY.g === g) return LAY.L;
+  const N = new Map(GAL.nodes.map(n => [n[0], n])), A = N.get(g.at), adj = new Set(); for (const [a, b] of g.e) { if (a === g.at) adj.add(b); if (b === g.at) adj.add(a); }
+  for (const o of opts) if (o.node != null && o.node !== g.at) adj.add(o.node);
+  const gates = [...adj].map(id => { const B = N.get(id); return { id, B, a: B && A ? atan2(B[4] - A[4], B[3] - A[3]) : 0 }; }).sort((u, v) => u.a - v.a).filter(q => q.B);
+  if (gates.length > 1) { const mid = (gates[0].a + gates[gates.length - 1].a) / 2, sp = max(0.5, (gates[gates.length - 1].a - gates[0].a) / (gates.length - 1)); gates.forEach((q, i) => q.a = mid + (i - (gates.length - 1) / 2) * sp); }
+  for (const q of gates) { q.x = clamp(G.cx + cos(q.a) * 470, 268, 724); q.y = clamp(G.cy + sin(q.a) * 262, 76, 566); q.op = opts.find(o => o.node === q.id && o.type !== 'fleet') || opts.find(o => o.node === q.id); q.hyper = q.B[9] !== (GAL.here ? GAL.here[9] : 0); q.dead = q.B[5] === 'destroyed'; }
+  // mission boxes: fixed slots down the left and right edges (never on top of the system)
+  const pans = [];
+  for (const q of gates) if (q.op) pans.push({ op: q.op, j: q.hyper ? 2 : 1, tx: q.x, ty: q.y, ga: q.a });
+  const plOps = []; y.pl.forEach((q, i) => { const op = opts.find(o => o.node === g.at && o.pl === i); if (op) plOps.push({ op, j: 0, i }); });
+  pans.sort((u, v) => v.j - u.j);
+  const all = pans.concat(plOps); for (const q of all) { q.w = PNL_W; q.h = PNL_H((s.votes && s.votes[q.op.id]) || 0); }
+  const side = [[], []];   // 0 left, 1 right
+  for (const q of pans) side[cos(q.ga) < 0 ? 0 : 1].push(q);
+  plOps.forEach((q, k) => side[side[0].length <= side[1].length ? 0 : 1].push(q));
+  for (let sd = 0; sd < 2; sd++) { const L = side[sd]; if (!L.length) continue; const tot = L.reduce((a, q) => a + q.h, 0), gap = clamp((520 - tot) / (L.length + 1), 8, 40); let yy = 86 + max(0, (520 - tot - gap * (L.length - 1)) / 2);
+    for (const q of L) { q.sd = sd; q.bx = sd ? 994 - q.w : 6; q.by = yy; q.rect = [q.bx, q.by, q.w, q.h]; yy += q.h + gap; } }
+  const boxes = all.map(q => q.rect);
+  // obstacles for planets/places: the boxes, the header, the sun, the gates, YOU
+  const S = D.V17.SUNS[y.sun], rS = round(S.r * clamp(G.k * 1.4, 0.7, 1.4)), sunR = y.sun2 ? rS * 1.6 : rS;
+  const obs = boxes.map(r => r.slice()).concat([[G.cx - sunR - 6, G.cy - sunR - 6, sunR * 2 + 12, sunR * 2 + 12], [G.cx + 52, G.cy - 76, 40, 40], [0, 0, 1000, 50]]);
+  for (const q of gates) obs.push([q.x - 30, q.y - 22, 60, 58]);
+  const inBox = (x, y, hw, hh) => { const r = [x - hw, y - hh, hw * 2, hh * 2]; if (r[0] < 8 || r[0] + r[2] > 992 || r[1] < 52 || r[1] + r[3] > 606) return true; return obs.some(o => layRectHit(r, o, 4)); };
+  // planets: deterministic candidates on a full ellipse around the sun, scored for spread
+  const n = y.p.length, seed = ((g.at | 0) * 2654435761 + (g.g | 0) * 97) >>> 0, R0 = rng(seed || 7), a0 = R0() * TAU;
+  const pl = y.p.map((p, i) => ({ i, p, r: prad(G, p), orb: p[3] * G.k }));
+  const placedP = [];
+  for (const q of pl) {
+    const hw = q.r * (q.p[8] ? 2.1 : 1) + 8, hh = q.r + 6, cands = [];
+    for (const f of [1, 1.15, 0.87, 1.3, 0.75, 1.45]) for (let k = 0; k < 72; k++) { const a = a0 + q.i * 2.39996 + k * TAU / 72; cands.push([G.cx + cos(a) * q.orb * f, G.cy + sin(a) * q.orb * f * 0.62, a]); }
+    let best = null, bs = -1e9;
+    for (const [x, yy, a] of cands) { if (inBox(x, yy + 7, hw, hh + 8)) continue;
+      let dmin = 1e9; for (const o of placedP) dmin = min(dmin, hypot(x - o.x, (yy - o.y) * 1.25) - o.r - q.r);
+      for (const b of boxes) { const cx = clamp(x, b[0], b[0] + b[2]), cy = clamp(yy, b[1], b[1] + b[3]); dmin = min(dmin, hypot(x - cx, yy - cy) - q.r); }
+      const sc = dmin - abs(hypot(x - G.cx, (yy - G.cy) / 0.62) - q.orb) * 0.35;
+      if (sc > bs) { bs = sc; best = [x, yy, a]; } if (dmin > 150) break; }
+    if (!best) best = cands[0]; q.x = best[0]; q.y = best[1]; q.a = best[2]; placedP.push(q);
+    obs.push([q.x - hw, q.y - hh, hw * 2, hh * 2 + 16]);
+  }
+  // places
+  const places = [];
+  y.pl.forEach((q, i) => { const P = { i, q, op: opts.find(o => o.node === g.at && o.pl === i) };
+    if (q[1] >= 0 && pl[q[1]]) { const o = pl[q[1]]; P.pi = q[1]; if (q[0] === 'station') { P.x = o.x + o.r + 10; P.y = o.y - o.r - 6; } else { P.x = o.x; P.y = o.y; } }
+    else if (q[0] === 'belt') { const a = 2.2 + i; P.x = G.cx + cos(a) * q[4] * G.k; P.y = G.cy + sin(a) * q[4] * G.k * G.sq;
+      if (inBox(P.x, P.y, 22, 22)) { let best = null, bd = 1e9; for (let k = 0; k < 48; k++) { const b = a + k * TAU / 48, x = G.cx + cos(b) * q[4] * G.k, yy = G.cy + sin(b) * q[4] * G.k * G.sq; if (!inBox(x, yy, 22, 22)) { const d = abs(k); if (d < bd) { bd = d; best = [x, yy]; } } } if (best) { P.x = best[0]; P.y = best[1]; } }
+      obs.push([P.x - 22, P.y - 22, 44, 44]); }
+    else { P.convoy = 1; let best = null, bs = -1e9; for (let k = 0; k < 60; k++) { const a = a0 + i + k * TAU / 60; for (const rr of [1, 0.85, 1.12]) { const x = G.cx + cos(a) * 380 * rr, yy = G.cy + sin(a) * 200 * rr; if (inBox(x, yy, 24, 20)) continue;
+        let dm = 1e9; for (const o of placedP) dm = min(dm, hypot(x - o.x, yy - o.y) - o.r); const sc = dm - abs(sin(a)) * 20; if (sc > bs) { bs = sc; best = [x, yy]; } } }
+      if (!best) best = [G.cx, G.cy - 200]; P.x = best[0]; P.y = best[1]; obs.push([P.x - 24, P.y - 20, 48, 40]); }
+    places.push(P); });
+  // leader lines from each local mission box to its place
+  for (const q of plOps) { const P = places[q.i]; q.tx = P.x; q.ty = P.y; }
+  LAY.key = key; LAY.g = g; LAY.L = { G, pl, places, gates, pans: all, sunR }; return LAY.L;
+}
 function sysDraw(x, g, s, T) {
-  const y = g.sys, G = sysGeo(g), hit = GV.hit, opts = optsOf(); hit.length = 0;
+  const y = g.sys, G = sysGeo(g), hit = GV.hit, opts = optsOf(); hit.length = 0; const LY = sysLayout(g, s); GV.lay = LY;
   // sun(s): the single sun's big glow lives in the cached static layer; only its disk is redrawn (between far and near planets)
   const S = D.V17.SUNS[y.sun], rS = round(S.r * clamp(G.k * 1.4, 0.7, 1.4));
   const drawSun = () => { if (y.dead) return; if (y.sun2) { const S2 = D.V17.SUNS[y.sun2], r2 = round(S2.r * 0.7), sp = sunSpr(y.sun, rS), sp2 = sunSpr(y.sun2, r2), a = T * 0.5, d = rS + r2 + 6; x.drawImage(sp, G.cx + cos(a) * d * 0.4 - sp.width / 2, G.cy + sin(a) * d * 0.18 - sp.height / 2); x.drawImage(sp2, G.cx - cos(a) * d * 0.9 - sp2.width / 2, G.cy - sin(a) * d * 0.4 - sp2.height / 2); }
     else { const c = sunCore(y.sun, rS); x.drawImage(c, G.cx - c.width / 2, G.cy - c.height / 2); } };
   // planets, depth sorted (far side first)
-  const P = y.p.map((p, i) => { const [px, py, a] = sysPlanet(G, p, T); return { p, i, px, py, a }; }).sort((u, v) => u.py - v.py); PFbusy = 0;
+  const P = LY.pl.map(q => ({ p: q.p, i: q.i, px: q.x, py: q.y, a: q.a })).sort((u, v) => u.py - v.py); PFbusy = 0;
   const pos = [];
+  // v18b: a station icon belongs to its planet: it never takes a click that lands on the planet body / the planet's own mission marker
+  const inPlanet = (h, pl) => { const q = LY.pl.find(z => z.i === pl); if (!q) return false; const rr = max(q.r + 12, 22); return (h.x - q.x) ** 2 + (h.y - q.y) ** 2 < rr * rr; };
   const drawPl = q => { const p = q.p, r = prad(G, p); pos[q.i] = [q.px, q.py, r];
     if (p[11] !== 'ok') { const R = rng(p[10]); x.fillStyle = '#6a5a50'; for (let k = 0; k < 14; k++) { const a = R() * TAU + T * 0.1, d = r * (0.3 + R() * 1.4); x.fillRect(q.px + cos(a) * d, q.py + sin(a) * d * 0.7, 2, 2); } txt(x, '✖ ' + p[0], q.px, q.py + r + 12, '9px monospace', '#ff6a3a'); return; }
     const ringR = r * 2.1, tl = p[7];
@@ -2609,29 +2681,32 @@ function sysDraw(x, g, s, T) {
   if (!(GV.dbg & 1)) { for (const q of P) if (q.py < G.cy) drawPl(q); drawSun(); for (const q of P) if (q.py >= G.cy) drawPl(q); }
   // places (missions inside this system) and gates (jumps to the next systems)
   const panels = [];
-  y.pl.forEach((q, i) => { let px, py;
-    if (q[1] >= 0 && pos[q[1]]) { const [a, b, r] = pos[q[1]]; if (q[0] === 'station') { px = a + r + 10; py = b - r - 6; x.strokeStyle = '#c8d4e0'; x.lineWidth = 1.5; x.strokeRect(px - 4, py - 4, 8, 8); x.beginPath(); x.moveTo(px - 8, py); x.lineTo(px + 8, py); x.stroke(); } else { px = a; py = b; } }
-    else if (q[0] === 'belt') { const a = 2.2 + i; px = G.cx + cos(a) * q[4] * G.k; py = G.cy + sin(a) * q[4] * G.k * G.sq; }
-    else { const u = (T * 0.02 + i * 0.37) % 1, a0 = -2.6, a1 = 0.5; px = G.cx + cos(a0 + (a1 - a0) * u) * 360; py = G.cy + sin(a0 + (a1 - a0) * u) * 175; x.fillStyle = '#ffd890'; for (let k = 0; k < 3; k++) x.fillRect(px - 9 + k * 7, py - 1.5, 5, 3); }
-    if (px == null) return; const op = opts.find(o => o.node === g.at && o.pl === i);
+  for (const P of LY.places) { const q = P.q, i = P.i, px = P.x, py = P.y;
+    if (P.convoy) { x.fillStyle = '#ffd890'; for (let k = 0; k < 3; k++) x.fillRect(px - 9 + k * 7, py - 1.5, 5, 3); }
+    else if (q[0] === 'station') { x.strokeStyle = '#c8d4e0'; x.lineWidth = 1.5; x.strokeRect(px - 4, py - 4, 8, 8); x.beginPath(); x.moveTo(px - 8, py); x.lineTo(px + 8, py); x.stroke(); }
+    const op = P.op;
     if (q[3] === 'free') { x.strokeStyle = 'rgba(95,240,255,.6)'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, 9, 0, TAU); x.stroke(); }
-    if (op) { const pul = 1 + 0.15 * sin(T * 4 + i), mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.8; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(px, py, 15 * pul, 0, TAU); x.stroke(); x.setLineDash([]); panels.push([op, px, py, 0]); }
-    hit.push({ k: 'place', key: 'p' + i, id: op ? op.id : 'p' + i, op, x: px, y: py, r: 26 });
-  });
-  const N = new Map(GAL.nodes.map(n => [n[0], n])), A = N.get(g.at), adj = new Set(); for (const [a, b] of g.e) { if (a === g.at) adj.add(b); if (b === g.at) adj.add(a); }
-  for (const o of opts) if (o.node != null && o.node !== g.at) adj.add(o.node);
-  const gates = [...adj].map(id => { const B = N.get(id); return [id, B, B && A ? atan2(B[4] - A[4], B[3] - A[3]) : 0]; }).sort((u, v) => u[2] - v[2]);
-  if (gates.length > 1) { const mid = (gates[0][2] + gates[gates.length - 1][2]) / 2, sp = max(0.5, (gates[gates.length - 1][2] - gates[0][2]) / (gates.length - 1)); gates.forEach((q, i) => q[2] = mid + (i - (gates.length - 1) / 2) * sp); }   // spread the gates out so their cards never stack
-  for (const [id, B, a] of gates) { if (!B) continue; const gx = G.cx + cos(a) * 470, gy = G.cy + sin(a) * 262, op = opts.find(o => o.node === id && o.type !== 'fleet') || opts.find(o => o.node === id), hyper = B[9] !== GAL.here[9], dead = B[5] === 'destroyed';
+    const hr = P.pi != null && q[0] !== 'station' ? max(28, LY.pl[P.pi].r + 12) : 28;
+    if (op) { const pul = 1 + 0.15 * sin(T * 4 + i), mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.8; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(px, py, max(15, hr * 0.62) * pul, 0, TAU); x.stroke(); x.setLineDash([]); }
+    hit.push({ k: 'place', key: 'p' + i, id: op ? op.id : 'p' + i, op, x: px, y: py, r: hr, css: 1 });
+    if (q[0] === 'station' && P.pi != null) { const h = hit[hit.length - 1]; if (inPlanet(h, P.pi)) h.weak = 1; }
+    if (P.pi != null && q[0] === 'station') {   // v18b: clicking the host planet also picks its station's mission when the planet itself has none
+      const o = LY.pl[P.pi], own = y.pl.some((z, zi) => z[1] === P.pi && z[0] !== 'station' && opts.some(w => w.node === g.at && w.pl === zi));
+      if (!own) hit.push({ k: 'place', key: 'sp' + i, id: op ? op.id : 'p' + i, op, x: o.x, y: o.y, r: max(28, o.r + 12), css: 1, planet: 1 }); }
+  }
+  for (const q of LY.gates) { const { id, B, x: gx, y: gy, op, hyper, dead } = q;
     x.save(); x.translate(gx, gy); x.rotate(T * (hyper ? 1.2 : 0.7)); x.strokeStyle = dead ? '#555' : hyper ? '#c890ff' : '#7fd8ff'; x.lineWidth = 2; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(0, 0, 11, k * 2.09, k * 2.09 + 1.4); x.stroke(); } x.restore();
     txt(x, (hyper ? '⟫⟫ ' : '⟫ ') + (B[2] === 'unk' ? 'uncharted' : B[1]), gx, gy + 24, '9px monospace', dead ? '#777' : B[10] ? '#dde' : '#778');
-    if (op) { const mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.6; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(gx, gy, 17 * (1 + 0.12 * sin(T * 4 + id)), 0, TAU); x.stroke(); x.setLineDash([]); panels.push([op, gx, gy, hyper ? 2 : 1]); }
-    hit.push({ k: 'gate', key: 'g' + id, id, op, unk: B[2] === 'unk', x: gx, y: gy, r: 28 }); }
-  // the mission info lives on the places themselves
-  if (GV.dbg & 2) panels.length = 0; panels.sort((u, v) => v[3] - u[3]); const placed = [];
-  for (const [op, px, py, j] of panels) { const c = panelSpr(op, j), w = c.w, h = c.h; let bx, by, best = null, bo = 1e9;
-    for (const [ox, oy] of [[18, -h - 6], [-w - 18, -h - 6], [18, 18], [-w - 18, 18], [-w / 2, -h - 22], [-w / 2, 24]]) { const cx_ = clamp(px + ox, 6, 994 - w), cy_ = clamp(py + oy, 84, 590 - h); let ov = 0; for (const r of placed) ov += max(0, min(cx_ + w, r[0] + r[2]) - max(cx_, r[0])) * max(0, min(cy_ + h, r[1] + r[3]) - max(cy_, r[1])); if (ov < bo) { bo = ov; best = [cx_, cy_]; } if (!ov) break; }
-    [bx, by] = best; placed.push([bx, by, w, h]); x.drawImage(c, bx, by, w, h); hit.push({ k: 'panel', key: 'c' + op.id, id: op.id, op, x: bx + w / 2, y: by + h / 2, r: h * 0.75 }); }
+    if (op) { const mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.6; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(gx, gy, 17 * (1 + 0.12 * sin(T * 4 + id)), 0, TAU); x.stroke(); x.setLineDash([]); }
+    hit.push({ k: 'gate', key: 'g' + id, id, op, unk: B[2] === 'unk', x: gx, y: gy, r: 28, css: 1 }); }
+  // v18b: the mission info boxes sit in fixed columns at the sides, joined to their place by a thin leader line; the whole box is clickable
+  const hv = GV.hov;
+  for (const q of LY.pans) { const c = panelSpr(q.op, q.j), w = c.w, h = c.h, mine = s.my === q.op.id, hot = hv && hv.op === q.op;
+    const ex = q.sd ? q.bx : q.bx + w, ey = q.by + h / 2;
+    x.strokeStyle = hot || mine ? 'rgba(255,220,120,.85)' : 'rgba(150,190,230,.45)'; x.lineWidth = hot ? 1.6 : 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(ex, ey); x.lineTo(q.tx, q.ty); x.stroke(); x.setLineDash([]);
+    x.drawImage(c, q.bx, q.by, w, h);
+    if (hot && !mine) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(q.bx - 1, q.by - 1, w + 2, h + 2); }
+    hit.push({ k: 'panel', key: 'c' + q.op.id, id: q.op.id, op: q.op, x: q.bx + w / 2, y: q.by + h / 2, r: h * 0.75, box: [q.bx - 2, q.by - 2, w + 4, h + 4] }); }
   // YOU
   x.save(); x.translate(G.cx + 70, G.cy - 50 - 3 * sin(T * 3)); x.fillStyle = '#7ff'; x.beginPath(); x.moveTo(0, 8); x.lineTo(-7, -6); x.lineTo(7, -6); x.closePath(); x.fill(); x.restore(); txt(x, 'YOU', G.cx + 70, G.cy - 60 - 3 * sin(T * 3), 'bold 10px monospace', '#7ff');
 }
@@ -2730,7 +2805,8 @@ function galDraw(force) {
       const sx2 = st.getContext('2d'); sx2.setTransform(sx, 0, 0, sy, 0, 0); if (GV.mode === 'sys') sysStatic(sx2, g, s || {}); else secStatic(sx2, g, s || {}, F); GALS.key = key; }
     x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(GALS.st, 0, 0); x.setTransform(sx, 0, 0, sy, 0, 0);
     if (GV.mode === 'sys') sysDraw(x, g, s || {}, T); else secDraw(x, g, s || {}, T, F); }
-  const h = GV.hov; if (h) { x.strokeStyle = '#fff'; x.lineWidth = 1; x.beginPath(); x.arc(h.x, h.y, h.r * 0.8, 0, TAU); x.stroke(); }
+  const h = GV.hov; if (h && h.box) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(h.box[0] - 1, h.box[1] - 1, h.box[2] + 2, h.box[3] + 2); }
+  else if (h) { x.strokeStyle = '#fff'; x.lineWidth = h.op ? 2 : 1; x.beginPath(); x.arc(h.x, h.y, h.op ? h.r + 3 : h.r * 0.8, 0, TAU); x.stroke(); if (h.op && GV.mode === 'sys') { const pn = GV.hit.find(q => q.box && q.op === h.op); if (pn) { x.strokeRect(pn.box[0] - 1, pn.box[1] - 1, pn.box[2] + 2, pn.box[3] + 2); } } }
   if (g.pr === 'jump') {   // the giant wormhole: "Do we go?"
     const cxp = 500, cyp = 300; x.save(); x.globalAlpha = 0.92; x.drawImage(glow('#9a6aff', 240), cxp - 240, cyp - 240); x.lineCap = 'round';
     for (let i = 0; i < 12; i++) { const a0 = -T * 1.4 + i * TAU / 12; x.strokeStyle = i % 2 ? 'rgba(180,130,255,.75)' : 'rgba(120,230,255,.6)'; x.lineWidth = 5; x.beginPath(); for (let q = 0; q <= 28; q++) { const f = q / 28, r = 200 * (1 - f) + 18, a = a0 + f * 4.2; q ? x.lineTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8) : x.moveTo(cxp + cos(a) * r, cyp + sin(a) * r * 0.8); } x.stroke(); }
@@ -2799,6 +2875,6 @@ ESPR.empress = (g, R) => { const A = 270, B = 190;   // Sylith: crystalline inse
 ESIZE.pcannon = [1080, 1080]; ESIZE.suncrusher = [1600, 660]; ESIZE.empress = [640, 560];
 ASPR.aw = () => playerSprite(2);
 
-window.TSS = { v18: { VOICE, VSET, vSet, CO, BK, bark, callout, get dlg() { return dlg; }, get commT() { return commT; } }, get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
+window.TSS = { v18: { VOICE, VSET, vSet, CO, BK, bark, callout, get dlg() { return dlg; }, get commT() { return commT; } }, get view() { return { lv: QUAL.lv, dpr: DPR, bw: cv.width, bh: cv.height, W, H }; }, setQual(l, lock) { applyQual(l); QUAL.lock = !!lock; }, worldToScreen(x, y) { return [(x - camX) * Z + W / 2, (y - camY) * Z + H / 2]; }, planet: planetCanvas, PK, send, get snap() { return lastSnap; }, get bolts() { return bolts; }, get cur() { return cur; }, me, get camZ() { return Z; }, setZ(v) { Z = v; }, setUp(t) { upTree = t; renderUp(); }, get fps() { return fps; }, get qual() { return QUAL; }, v13Suicide, v14: V14T, v15: { famCol, tierOf, famOfKind, GAL, galDraw, GV, sysLayout, galPt, galZoom, galLevel, warpStart, PF, mapOps, demo(rows) { V15DEMO.length = 0; V15DEMO.push(...(rows || [])); } } };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .pn, .nd, .mc, .ab'); if (b && SFX.ui) SFX.ui(); }, true);
 })();
