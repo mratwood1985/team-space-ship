@@ -21,7 +21,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   // ---- static data ----
   const RC = D.RR_CFG;
   check(D.VERSION >= 6, 'defs: v6');
-  check(RC.base === 5 && Math.abs(RC.base * RC.drain[40] - 10) < 1e-9 && Math.abs(RC.base * RC.drain[8] - 2) < 1e-9, `linear drain (v18 0.25/s per square): 8 squares ${RC.base * RC.drain[8]}/s, 40 squares ${RC.base * RC.drain[40]}/s`);
+  check(RC.base === 5 && Math.abs(RC.base * RC.drain[40] - 40) < 1e-9 && Math.abs(RC.base * RC.drain[8] - 8) < 1e-9, `linear drain (v19 1/s per square): 8 squares ${RC.base * RC.drain[8]}/s, 40 squares ${RC.base * RC.drain[40]}/s`);
   check(RC.shHp >= 0.07 && RC.shDr > 0, `shield rerouting (v18: half per square) adds max shield HP (+${RC.shHp * 100}%/slot) and damage reduction (-${RC.shDr * 100}%/slot)`);
   const gp = D.TREES.gun.ports.map(p => p[0]);
   check(gp.length === 6 && gp.includes('flak') && gp.includes('sniper') && gp.includes('laser'), `gunner has 6 extra ports (v8 added Flak): ${gp.join(', ')}`);
@@ -62,7 +62,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   dev({ op: 'ship', v: { en: 100, lock: 0, pip: [0, 0, 0, 0], swarm: 0, shDown: 0 } }); await sleep(500);
   const base = sh().shm; dev({ op: 'ship', v: { pip: [0, 0, 10, 10] } }); await sleep(500);
   check(sh().shm / base > 1.7, `a full shield row (10 squares, v18 half per square) nearly doubles max shield HP (${base} -> ${sh().shm})`);
-  check(Math.abs(sh().rd - 5) < 0.5,   /* v18: linear 0.25/s per square */ `20 squares drain ${sh().rd}/s`);
+  check(Math.abs(sh().rd - 20) < 0.5,   /* v19: linear 1/s per square */ `20 squares drain ${sh().rd}/s`);
   dev({ op: 'ship', v: { pip: [0, 0, 0, 0] } }); await sleep(300);
   // ---- port upgrades ----
   dev({ op: 'port', r: 3, sl: 0, id: 'mines', lv: 0 }); dev({ op: 'give', cr: 2000 }); dev({ op: 'phase', ph: 'upgrade', secs: 300 }); await sleep(600);

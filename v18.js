@@ -46,11 +46,12 @@ module.exports = function install(Room, H) {
     if ((L >= 7 || (k > 1 && L >= 5)) && random() < 0.3 * k) out.push(this.addEnemy(V18.CUBEHULK, x + rnd(-100, 100), y + rnd(-100, 100), L, fac));
     for (const e of out) e.rush = 1; this.ev('cube', round(x), round(y)); return out;
   };
-  // galaxy: one sector of every galaxy is Tessarine space (heavy cube presence, shown on the map once explored)
-  W('genGalaxy', function (o, g) { const r = o.call(this, g); const G = r; if (G && G.secs && G.nodes) {
-      const bad = new Set([G.nodes[G.at] && G.nodes[G.at].sec]); for (const n of G.nodes) if (n.kind === 'haven' || n.kind === 'source' || n.id === G.base) bad.add(n.sec);
-      const c = G.secs.filter(sc => !bad.has(sc.id)); if (c.length) pick(c).tess = 1; } return r; });
-  W('startMission', function (o, m) { o.call(this, m); const M = this.mission, G = this.gal; if (M && G && M.node != null && G.nodes[M.node] && G.secs[G.nodes[M.node].sec] && G.secs[G.nodes[M.node].sec].tess) M.tess = 1; });
+  // v19: in a single-sector Star Map, 2 non-starting systems are Tessarine space (heavy cube presence)
+  W('genGalaxy', function (o, g) { const r = o.call(this, g); const G = r; if (G && G.nodes) {
+      const c = G.nodes.filter(n => n.id !== G.at && n.kind !== 'haven' && n.kind !== 'source' && n.id !== G.base && n.col >= 2);
+      const pool = c.length ? c : G.nodes.filter(n => n.id !== G.at && n.kind !== 'source');
+      for (let k = 0; k < Math.min(2, pool.length); k++) { const ix = floor(random() * pool.length); pool.splice(ix, 1)[0].tess = 1; } } return r; });
+  W('startMission', function (o, m) { o.call(this, m); const M = this.mission, G = this.gal; if (M && G && M.node != null && G.nodes[M.node] && (G.nodes[M.node].tess || (G.secs[G.nodes[M.node].sec] && G.secs[G.nodes[M.node].sec].tess))) M.tess = 1; });
   W('snapshot', function (o) { const out = o.call(this); const G = this.gal; if (out && out.gx && out.gx.sec && G && G.secs) for (const row of out.gx.sec) { const sc = G.secs[row[0]]; if (sc && sc.tess && row[5]) row[6] = 1; }
     if (out && this.mission && this.mission.tess) out.tess = 1;
     if (out && out.sh && this.worm && this.ship.wp) out.sh.wp = this.ship.wp;

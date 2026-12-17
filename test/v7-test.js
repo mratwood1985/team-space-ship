@@ -20,8 +20,8 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   let ok = true; const check = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) ok = false; };
   // ---- static ----
   const html = fs.readFileSync(__dirname + '/../public/index.html', 'utf8'), readme = fs.readFileSync(__dirname + '/../README.md', 'utf8');
-  check(D.VERSION >= 7 && ST.TITLE === 'Spacebelts Optional', 'v7, title "Spacebelts Optional"');
-  check(/<title>Spacebelts Optional<\/title>/.test(html) && html.includes('Zero safety standards') && readme.includes('Spacebelts Optional') && readme.includes('Zero safety standards'), 'rename + tagline on the page title, title/lobby screen and README');
+  check(D.VERSION >= 7 && ST.TITLE === 'Seatbelts are Optional', 'v19, title "Seatbelts are Optional"');
+  check(/<title>Seatbelts are Optional<\/title>/.test(html) && html.includes('Ragtag space crew. Unknown Space sector. What could possibly go wrong?'), 'rename + tagline on the page title and title screen');
   check(ST.CREW.length === 6 && ST.CREW.filter(c => c.sex === 'M').length === 3 && ST.CREW.filter(c => c.sex === 'F').length === 3, 'six crew: 3 male, 3 female');
   check(['Arctic Fox', 'Dragon', 'Basilisk Lizard', 'Kangaroo', 'Owl', 'Red Flying Squirrel'].every(a => ST.CREW.some(c => c.animal === a)), 'the six animals are all used');
   const imgs = new Set([...ST.CREW.map(c => c.img), ...ST.CMDRS.map(c => c.img), 'szarkath', 'ishkara', 'tavi']);

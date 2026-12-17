@@ -63,7 +63,7 @@ let ok = true; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m
           await p.evaluate(() => TSS.v15.galLevel('gal', true)); await sleep(700); const mg = await p.evaluate(() => TSS.v15.GV.mode);
           if (process.env.GALCLICK) { const gp = await p.evaluate(() => { const hs = TSS.v15.GV.hit.filter(q => q.k === 'sector'); const h = hs[0]; const r = document.getElementById('galaxy').getBoundingClientRect(); return h && [r.left + h.x * r.width / 1000, r.top + h.y * r.height / 620]; });
             if (gp) { await p.mouse.click(gp[0], gp[1]); await sleep(500); } }
-          check(ms === 'sec' && mg === 'gal', `${tag}: zoom out to the sector and galaxy views still works (${ms}, ${mg})`);
+          check(ms === 'sec' && mg === 'sec', `${tag}: zoom out to the sector view works (${ms}, ${mg})`);
           await p.evaluate(() => TSS.v15.galLevel('sys', true)); await sleep(600); const D = await state(p); await sleep(2000); const E = await state(p);
           check(D.mode === 'sys' && sig(D) === sig(E), `${tag}: back on the system view, places are still static`);
         }

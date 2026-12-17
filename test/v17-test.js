@@ -14,8 +14,8 @@ const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1
   check(D.VERSION >= 17 && V17 && V17.SUNS && V17.PTYPES, 'defs: VERSION ' + D.VERSION + ', sun + planet catalogues');
   // ---- 1. structure: sectors, systems, planets ----
   { const r = mk(), G = r.gal, sysN = G.nodes.filter(n => n.sys);
-    check(G.secs.length >= 4 && G.nodes.every(n => n.sec >= 0 && n.sec < G.secs.length) && G.secs.every(s => G.nodes.some(n => n.sec === s.id)), `1: ${G.secs.length} sectors (${G.secs.map(s => s.name).join(', ')}), every location in one`);
-    check(sysN.length >= 8 && G.nodes.some(n => !n.sys), `1: ${sysN.length} star systems + ${G.nodes.length - sysN.length} deep-space sites (nebulas, stations, convoy lanes, patrol sectors)`);
+    check(G.secs.length === 1 && G.nodes.every(n => n.sec === 0), `1: single sector (${G.secs[0].name}), every location in it`);
+    check(sysN.length === G.nodes.length && sysN.length >= 10, `1: ${sysN.length} star systems in the sector (all with 3-7 planets)`);
     const ps = [].concat(...sysN.map(n => n.sys.p)), suns = new Set(sysN.map(n => n.sys.sun));
     check(suns.size >= 3 && Object.keys(V17.SUNS).every(k => V17.SUNS[k].c), `1: varied suns (${[...suns].join(', ')})`);
     check(ps.some(p => p.spin < 0) && ps.some(p => Math.abs(p.tilt) > 1.3) && ps.some(p => p.sz >= 18) && ps.some(p => p.sz <= 6) && ps.every(p => p.per > 0 && p.R > 0), `1: ${ps.length} planets: retrograde spinners, some on their sides, giants and dwarfs, each with its own orbit + spin`);
@@ -37,7 +37,7 @@ const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1
     check(unk.length >= 5 && unk.every(n => n[1] === '?' && n[5] === 'unk') && far.length === unk.length - 0, `3: ${unk.length} unexplored locations sent dark (no name/kind/state)`);
     const seenFar = G.nodes.find(n => n.seen && !G.live.has(n.id)); if (seenFar) { seenFar.st = seenFar.st === 'free' ? 'kingdom' : 'free'; r._gyJ = ''; r._gxN = 0; const s2 = r.snapshot(); const row = s2.gx.n.find(q => q[0] === seenFar.id); check(row && row[5] === seenFar.k.st && row[5] !== seenFar.st && row[10] === 1, '3: a location out of sensor range shows its LAST-KNOWN state, not the truth'); seenFar.st = seenFar.k.st; }
     const near = G.nodes[G.nodes[G.at].adj[0]]; near.st = near.st === 'free' ? 'kingdom' : 'free'; r._gyJ = ''; r._gxN = 0; const s3 = r.snapshot(); check(s3.gx.n.find(q => q[0] === near.id)[5] === near.st, '3: in sensor range the map shows the true current state');
-    check(s3.gx.sec.length === G.secs.length && s3.gx.sec.some(q => q[5] === 0 && q[1] === '?') && s3.gx.hl.length >= 3, '3: galaxy payload: sectors (unexplored ones hidden) + hyperjump lanes'); }
+    check(s3.gx.sec.length === 1, '3: sector payload: single sector'); }
   // ---- 4. the secret base ----
   { const r = mk(), G = r.gal, s = r.snapshot(); const base = G.nodes[G.base];
     check(!G.bf && s.gx.q && !s.gx.n.some(n => n[0] === G.base) && !JSON.stringify(s.gx).includes(base.name) && !/secret base/i.test(JSON.stringify(s.gx.log)), '4: undiscovered base: only a "?" point is sent (no name, no text)');
@@ -64,11 +64,10 @@ const win = (r, op, over) => { r.startMission(Object.assign({}, op, { wormAt: -1
     check(A.all && A.cards === 'none' && A.opsOn >= 2, `5: every mission sits on a place or gate with its info there (card row hidden: ${A.cards})`);
     const key = async k => { await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.press(k); await sleep(400); return p.evaluate(() => TSS.v15.GV.mode); };
     const m1 = await key('z'), h1 = await p.evaluate(() => TSS.v15.GV.hit.filter(h => h.k === 'node').length), m2 = await key('z'), h2 = await p.evaluate(() => ({ s: TSS.v15.GV.hit.filter(h => h.k === 'sector').length, n: TSS.v15.GAL.gx.sec.length })), m3 = await key('x'), m4 = await key('x');
-    check(m1 === 'sec' && h1 >= 2 && m2 === 'gal' && h2.s === h2.n && m3 === 'sec' && m4 === 'sys', `5: Z zooms out system -> sector (${h1} sites) -> galaxy (${h2.s} sectors), X zooms back in`);
+    check(m1 === 'sec' && h1 >= 2 && m3 === 'sys', `5: Z zooms out system -> sector (${h1} systems), X zooms back in`);
     const fog = await p.evaluate(() => { const g = TSS.v15.GAL.gx; return { unk: g.n.filter(n => n[2] === 'unk').length, dark: g.sec.filter(s => !s[5]).length, q: !!g.q, txt: document.getElementById('galtip').textContent + document.getElementById('map').textContent }; });
-    check(fog.unk > 0 && fog.dark > 0 && fog.q && !/secret base/i.test(fog.txt), `5: unexplored space is dark (${fog.unk} locations, ${fog.dark} sectors); the hidden base is only a "?" (no text)`);
-    await p.evaluate(() => TSS.v15.galLevel('gal', true)); await sleep(300); const r0 = await p.evaluate(() => TSS.v15.GV.hit.map(h => h.x.toFixed(1)).join()); await sleep(1500); const r1 = await p.evaluate(() => TSS.v15.GV.hit.map(h => h.x.toFixed(1)).join());
-    check(r0 !== r1, '5: the galaxy slowly rotates (sector markers move with it)');
+    check(fog.unk > 0 && fog.q && !/secret base/i.test(fog.txt), `5: unexplored space is dark (${fog.unk} systems); the hidden base is only a "?" (no text)`);
+    // v19: galaxy layer removed (single sector with systems)
     await p.evaluate(() => TSS.v15.galLevel('sys', true)); await sleep(400);
     await p.evaluate(() => TSS.v15.warpStart(2, 'Test Reach', 'Test')); await sleep(500); check(await p.evaluate(() => !!TSS.v15.GV.warp), '5: hyperjump warp transition plays'); await sleep(2000); check(await p.evaluate(() => !TSS.v15.GV.warp), '5: ...and ends by itself (short)');
     const loc = await p.evaluate(() => { const o = TSS.snap.opts.find(q => q.local); return o && o.id; });

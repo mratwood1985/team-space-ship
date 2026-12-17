@@ -18,7 +18,7 @@ module.exports = function install(Room, H) {
     let sun = n.kind === 'sun' ? pick(['blue', 'redgiant', 'binary', 'yellow']) : n.kind === 'source' ? (g === 2 ? 'blue' : 'redgiant') : wpick(V17.SUNS);
     if (n.kind === 'haven') sun = 'yellow';
     const base = n.name.replace(/ (Prime|II|IV|Minor|Major|VII)$/, '').replace(/ (Star|Mines|Belt|Station)$/, '').replace(/^Outpost /, '');
-    const np = n.kind === 'source' ? 5 : n.kind === 'secret' ? 3 : 2 + floor(random() * 4) + (sun === 'blue' || sun === 'redgiant' ? 1 : 0);
+    const np = n.kind === 'haven' ? 3 : n.kind === 'source' ? 5 : n.kind === 'secret' ? 3 : 3 + floor(random() * 5);
     const p = []; let R = 70 + V17.SUNS[sun].r;
     for (let i = 0; i < np; i++) {
       const ty = i === 0 && n.kind === 'haven' ? 'ocean' : wpick(V17.PTYPES), T = V17.PTYPES[ty], sz = round(rnd(T[1], T[2])), big = sz >= 18;
@@ -29,22 +29,18 @@ module.exports = function install(Room, H) {
     }
     // places = what you can fly to inside the system (mission anchors)
     const pl = p.map((q, i) => ({ k: n.kind === 'mine' && i === 1 ? 'mine' : n.kind === 'haven' && i === 0 ? 'haven' : n.kind === 'outpost' && i === p.length - 1 ? 'outpost' : 'planet', i, name: q.name, st: n.st === 'free' ? 'free' : 'kingdom' }));
-    if (n.kind === 'belt' || n.kind === 'mine' || random() < 0.45) { const bi = floor(random() * (p.length + 1)), br = bi < p.length ? p[bi].R - p[bi].sz - 22 : R + 40; pl.push({ k: 'belt', i: -1, R: max(60 + V17.SUNS[sun].r, br), name: base + ' Belt', st: 'kingdom' }); }
-    if (random() < 0.5 || n.kind === 'outpost') pl.push({ k: 'station', i: floor(random() * p.length), name: base + ' Orbital', st: 'kingdom' });
-    if (random() < 0.35) pl.push({ k: 'convoy', i: -1, name: base + ' Supply Run', st: 'kingdom' });
+    if (n.kind !== 'haven') {
+      if (n.kind === 'belt' || n.kind === 'mine' || random() < 0.45) { const bi = floor(random() * (p.length + 1)), br = bi < p.length ? p[bi].R - p[bi].sz - 22 : R + 40; pl.push({ k: 'belt', i: -1, R: max(60 + V17.SUNS[sun].r, br), name: base + ' Belt', st: 'kingdom' }); }
+      if (random() < 0.5 || n.kind === 'outpost') pl.push({ k: 'station', i: floor(random() * p.length), name: base + ' Orbital', st: 'kingdom' });
+      if (random() < 0.35) pl.push({ k: 'convoy', i: -1, name: base + ' Supply Run', st: 'kingdom' });
+    }
     return { sun, sun2: sun === 'binary' ? pick(['red', 'white', 'orange']) : null, p, pl };
   };
   W('genGalaxy', function (o, g) {
     const G = o.call(this, g), N = G.nodes, cols = Math.max(...N.map(n => n.col)) + 1;
-    // sectors: pairs of columns, split top/bottom; tiny groups merge into their neighbour
-    const lastPair = floor((cols - 2) / 2), key = n => { const c = n.col === 0 ? 1 : n.col === cols - 1 ? cols - 2 : n.col; return 1 + min(lastPair, floor((c - 1) / 2)) * 2 + (n.y > 330 ? 1 : 0); };
-    const groups = new Map(); for (const n of N) { const k = key(n); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); }
-    for (const [k, a] of [...groups]) if (a.length < 3) { const alt = k % 2 ? k + 1 : k - 1; if (groups.has(alt)) { groups.get(alt).push(...a); groups.delete(k); } }
-    const SN = ['Ashen', 'Cinder', 'Vigil', 'Hollow', 'Gilded', 'Shattered', 'Silent', 'Ember', 'Frost', 'Iron', 'Verdant', 'Black'], SS = ['Reach', 'March', 'Expanse', 'Deep', 'Verge', 'Drift', 'Frontier', 'Cradle'];
-    G.secs = []; let si = 0; const used = new Set();
-    for (const [k, a] of [...groups].sort((x, y) => x[0] - y[0])) { let nm; do { nm = pick(SN) + ' ' + pick(SS); } while (used.has(nm)); used.add(nm);
-      const sc = { id: si, name: a.some(n => n.kind === 'haven') ? (g === 1 ? 'Haven Cradle' : 'Far Shore March') : a.some(n => n.kind === 'source') ? (g === 1 ? 'Throne Deep' : 'Hive-Crown Deep') : nm, x: round(a.reduce((t, n) => t + n.x, 0) / a.length), y: round(a.reduce((t, n) => t + n.y, 0) / a.length), seen: 0 };
-      for (const n of a) n.sec = si; G.secs.push(sc); si++; }
+    // v19: single sector containing all systems (no Galaxy layer)
+    G.secs = [{ id: 0, name: V.GAL[g].name, x: 500, y: 310, seen: 1 }];
+    for (const n of N) n.sec = 0;
     for (const n of N) { n.seen = n.exp ? 1 : 0; n.neu = (n.kind === 'nebula' || n.kind === 'sector') && n.st === 'kingdom' ? 1 : 0; if (isSys(n)) n.sys = this.genSystem(n, g); n.k = null; }
     { const ps = [].concat(...N.filter(n => n.sys).map(n => n.sys.p)); if (ps.length >= 4) {   // every galaxy shows the full variety
       if (!ps.some(q => q.spin < 0)) pick(ps).spin *= -1; if (!ps.some(q => abs(q.tilt) > 1.3)) pick(ps).tilt = 1.55;
@@ -84,7 +80,8 @@ module.exports = function install(Room, H) {
     if (G.arc === 'peace' || G.arc === 'peace2' || !here.sys) return;
     const places = here.sys.pl.map((q, i) => [q, i]).filter(([q]) => !(q.i >= 0 && here.sys.p[q.i].st !== 'ok'));
     const used = new Set(this.options.filter(op => op.node === G.at).map(op => op.pl));
-    const pickPl = places.filter(([, i]) => !used.has(i)).sort(() => random() - 0.5).slice(0, 2);
+    const maxLocal = here.kind === 'haven' ? 3 : 2;
+    const pickPl = (here.kind === 'haven' ? places.filter(([, i]) => !used.has(i)) : places.filter(([, i]) => !used.has(i)).sort(() => random() - 0.5)).slice(0, maxLocal);
     for (const [q, i] of pickPl) {
       const pk = q.k === 'planet' || q.k === 'haven' ? 'planet' : q.k, diff = clamp(here.diff + (q.st === 'free' ? -1 : 0), 0, 3), level = max(1, max(1, n - 1) + DIFFS[diff].lv) + lvOff;
       const pq = q.i >= 0 ? here.sys.p[q.i] : null, ty = pick(kindTypes(pk === 'haven' ? 'planet' : pk, okT));
@@ -178,7 +175,7 @@ module.exports = function install(Room, H) {
     const here = G.nodes[G.at]; gx.sys = here.sys ? { sun: here.sys.sun, sun2: here.sys.sun2, dead: here.sys.dead || 0, p: here.sys.p.map(q => [q.name, q.pk, q.sz, q.R, q.ph, q.per, q.spin, q.tilt, q.ring, q.moons, q.seed, q.st]), pl: here.sys.pl.map(q => [q.k, q.i, q.name, q.st, q.R || 0]) } : null;
     delete gx.log; gx.log = G.log.slice(-5);
     const js = JSON.stringify(gx);   // v16 change-detection, now on the v17 payload
-    if (js === this._gyJ && this._gxN - (this._gyT || 0) < 60) delete out.gx; else { this._gyJ = js; this._gyT = this._gxN; }
+    if (js === this._gyJ && this._gxN - (this._gyT || 0) < 150) delete out.gx; else { this._gyJ = js; this._gyT = this._gxN; }
     return out;
   });
   P.galCtl = function (si) {   // sector control as last known by the crew

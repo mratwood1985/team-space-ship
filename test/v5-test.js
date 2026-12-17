@@ -22,7 +22,7 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   const RC = D.RR_CFG;
   check(D.VERSION >= 5 && D.MONEY_MULT === 1.1, 'defs: v5, money x1.1');
   check(RC.max === 40 && RC.row === 10 && RC.drain.length === 41 && RC.base === 5 && RC.drain.every((v, i) => Math.abs(RC.base * v - i * RC.sq) < 1e-9), 'drain table (v18): 40 squares, base gen 5/s, each square drains 0.25/s');
-  check(Math.abs(RC.base * RC.drain[40] - 10) < 1e-9 && Math.abs(RC.base * RC.drain[4] - 1) < 1e-9, `40 squares drain 10/s, 4 drain 1/s (base gen ${RC.base}/s, max regen ${(RC.base * RC.regenCap).toFixed(1)}/s)`);
+  check(Math.abs(RC.base * RC.drain[40] - 40) < 1e-9 && Math.abs(RC.base * RC.drain[4] - 4) < 1e-9, `40 squares drain 40/s, 4 drain 4/s (base gen ${RC.base}/s, max regen ${(RC.base * RC.regenCap).toFixed(1)}/s)`);
   check(D.INNATE.engineer === 'bomb' && !D.ABIL.reroute && D.BOMB_CFG.cd > 0, 'bomb is the engineer\'s innate ability on its own cooldown; old reroute ability is gone');
   const code = 'V5' + (Date.now() % 10000);
   const E = await client(code, 'Eng', 3), R = await client(code, 'Rep', 2);
@@ -38,12 +38,12 @@ const until = async (fn, ms) => { const d = Date.now() + ms; while (Date.now() <
   check(Math.abs(sh.rg - RC.base) < 0.2, `start: regen is ${sh.rg}/s`);
   acts(E, ['u1']); await sleep(500); check(E.last.sh.pip[0] === 1 && E.last.sh.eu === 1, 'u1 adds one engine slot');
   const e1 = E.last.sh.en; await sleep(3000); const n1 = (E.last.sh.en - e1) / 3;
-  check(n1 > 4.0 && n1 < 5.5, `1 slot: net about +4.75/s with a 5/s generator (energy ${e1} -> ${E.last.sh.en}, ${n1.toFixed(2)}/s)`);
+  check(n1 > 3.2 && n1 < 4.8, `1 slot: net about +4.0/s with a 5/s generator (energy ${e1} -> ${E.last.sh.en}, ${n1.toFixed(2)}/s)`);
   acts(E, ['u2']); await sleep(400); const e2 = E.last.sh.en; await sleep(3000); const n2 = (E.last.sh.en - e2) / 3;
-  check(n2 > 3.7 && n2 < 5.3, `2 slots: net about +4.5/s (energy ${e2} -> ${E.last.sh.en}, ${n2.toFixed(2)}/s)`);
+  check(n2 > 2.0 && n2 < 4.2, `2 slots: net about +3.0/s (energy ${e2} -> ${E.last.sh.en}, ${n2.toFixed(2)}/s)`);
   for (let i = 0; i < 46; i++) { acts(E, ['u' + (1 + i % 4)]); await sleep(60); } await sleep(300);
   sh = E.last.sh; check(sh.pip.reduce((a, b) => a + b, 0) === 40 && sh.eu === 40 && sh.pip.every(v => v === 10), `v18: all 40 squares filled at once, 10 per row, never more: ${JSON.stringify(sh.pip)} (46 attempts)`);
-  check(Math.abs(sh.rd - 10) < 0.3, `40 squares: drain ${sh.rd}/s (linear 0.25/s per square; regen ${sh.rg}/s still caps at 15)`);
+  check(Math.abs(sh.rd - 40) < 0.3, `40 squares: drain ${sh.rd}/s (linear 1/s per square; regen ${sh.rg}/s still caps at 15)`);
   acts(E, ['d1']); await sleep(300); check(E.last.sh.eu === 39, 'd1 removes a slot'); acts(E, ['z']); await sleep(300); check(E.last.sh.eu === 0 && E.last.sh.pip.every(v => v === 0), 'z clears everything');
   // ---- bomb: own cooldown, no energy ----
   dev({ op: 'ship', v: { en: 40, lock: 0 } }); await sleep(300); E.evs.length = 0; const eb0 = E.last.sh.en;

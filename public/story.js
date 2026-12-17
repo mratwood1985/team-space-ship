@@ -1,7 +1,7 @@
 // Spacebelts Optional v8: cast, story and dialogue (shared by the server (require) and the client (window.STORY)). Text only: the server sends compact event ids.
 (function (root) {
-const TITLE = 'Spacebelts Optional';
-const TAGLINE = 'Six crew members. An unknown sector. Zero safety standards. Let\u2019s do this\u2014what could possibly go wrong?';
+const TITLE = 'Seatbelts are Optional';
+const TAGLINE = 'Ragtag space crew. Unknown Space sector. What could possibly go wrong?';
 const SHIP = 'Voided Warranty';
 // crew in ROLES order: pilot, gunR, repair, engineer, shield, gunL
 const CREW = [
@@ -36,7 +36,7 @@ WHO.cmd = { name: 'Command', img: '', col: '#9ab' };
 // commander ships per chapter: cmd index, ship type (ETYPES index), spawn time (s). Big ships that spawn on their own are named from `roster`.
 const CHAPTERS = [null,
  { n: 1, title: 'Terms and Conditions', type: 'pirates', cs: { cmd: 5, type: 6, t: 16 }, roster: [5],
-   pre: [['cmd', 'Spacebelts Optional crew, you have your cruiser. Do not scratch it. The Chimera-class shift cruiser is on loan for one job: find out what is hiding in the Hollow Reach.'], ['skids', 'It is gorgeous. I am naming her the Voided Warranty. Mort already voided the warranty. Just now. With a wrench.'], ['mort', 'In my defence, she was making a sound.'], ['ophelia', 'There is a hostile fleet on the scopes. Pirates. Vorrakh crocodiles. I did not read about them in the briefing, which means nobody wrote a briefing.'], ['ember', 'Good. I have been awake for four hours without hitting anything.']],
+   pre: [['cmd', 'Seatbelts are Optional crew, you have your cruiser. Do not scratch it. The Chimera-class shift cruiser is on loan for one job: find out what is hiding in the Hollow Reach.'], ['skids', 'It is gorgeous. I am naming her the Voided Warranty. Mort already voided the warranty. Just now. With a wrench.'], ['mort', 'In my defence, she was making a sound.'], ['ophelia', 'There is a hostile fleet on the scopes. Pirates. Vorrakh crocodiles. I did not read about them in the briefing, which means nobody wrote a briefing.'], ['ember', 'Good. I have been awake for four hours without hitting anything.']],
    post: [['boomer', 'That is how it is done. Two seconds of explosions, zero seconds of paperwork.'], ['finn', 'Hull is at four percent of the ugly, which is the good part. Nobody else is bleeding.'], ['szarkath', 'Little ship. Little crew. Little mistake. Come further in.'], ['skids', 'Was that the radio? Who is that? Hello? Rude.']] },
  { n: 2, title: 'Hostage Situation', type: 'hostages', cs: { cmd: 6, type: 6, t: 18 }, roster: [6],
    pre: [['tavi', 'Hey! Big loud ship! The croc slavers grabbed our scout pods. Ours. Fur and all. Can you get them back?'], ['skids', 'A cat. In a pod. Out here. This sector is so weird.'], ['finn', 'Pods are fragile. Fly over them to tow them out. Do not shoot them. That is my one request.'], ['tavi', 'I am Tavi. Mireth scout. You smell like Old Metal. That is either a compliment or a threat.']],
@@ -70,7 +70,7 @@ const CHAPTERS = [null,
    post: [['sskarra', 'The gate... will... open... without me...'], ['szarkath', 'Now only I remain. Come to the gate, little crew. Bring the ship. Bring everything. I will eat it all.'], ['ishkara', 'This is it. The Drowned King himself. Be ready. We are all with you.']] },
  { n: 12, title: 'The Drowned King', type: 'finale', cs: null, roster: [], boss: 1,
    pre: [['szarkath', 'At last. The Voided Warranty. You are the first thing in ten thousand years to reach my gate.'], ['skids', 'Hi! We heard you were the one sending all the crocs.'], ['szarkath', 'I send the tide. They are merely the foam.'], ['ophelia', 'His throne has an ion lance and a lot of everything else. The shield will not hold. Plan accordingly.'], ['finn', 'I have a lot of bandages. Not enough. Nobody say anything.']],
-   post: [['szarkath', 'The tide... the tide... was never... mine...'], ['ishkara', 'It is done. The gate is closed. The Hollow Reach is free. Thank you, Voided Warranty.'], ['tavi', 'You are the Mireth\u2019s friends forever. Now go and cause trouble somewhere else.'], ['ember', 'We saved a galaxy. Do we get a medal?'], ['mort', 'We get to keep the ship. She is ours now. Really.'], ['finn', 'The warranty is still void. But I think she likes us.']] },
+   post: [['szarkath', 'The tide... the tide... was never... mine...'], ['ishkara', 'It is done. The gate is closed. The Hollow Reach is free. Thank you, Voided Warranty.'], ['tavi', 'You are the Mireth\u2019s friends forever. Now go and cause trouble somewhere else.'], ['ember', 'We saved the whole sector. Do we get a medal?'], ['mort', 'We get to keep the ship. She is ours now. Really.'], ['finn', 'The warranty is still void. But I think she likes us.']] },
 ];
 const EPILOGUE = [['cmd', 'The war at the galactic center has ended with the Vorrakh fleets recalled. Command offers the crew a permanent posting. They decline. The Voided Warranty flies on.'], ['skids', 'Where next?'], ['mort', 'Anywhere with a reactor.'], ['ophelia', 'Anywhere with a safety manual.'], ['ember', 'Anywhere with enemies.']];
 // in-mission villain taunts (any chapter) and chapter-flavoured extras
@@ -134,10 +134,10 @@ const PROG = {
     finn: 'Whatever happens at the throne, I will put the ship back together after. Probably.', mort: 'Final push. I promised the reactor a holiday. I lied.',
     ophelia: 'If we survive the throne I am publishing. Title: I Told You So, volume two.', ember: 'Throne room next. I am wearing my good scales.',
     szarkath: 'Come to my throne, then. The deep has waited ten thousand years. It can wait for your screams.' },
-  g2: { skids: 'New galaxy, same driving. The universe has been warned.', boomer: 'Insect empire with crystal ships. Crystals shatter, mate. Science!',
-    finn: 'New galaxy. Same ship. Same tape. Different screaming.', mort: 'New galaxy, new physics? No? Same physics. Pity.',
-    ophelia: 'New galaxy. New report. The appendix is already longer than the first one.', ember: 'New galaxy, new arenas. They do not know me yet. Give it an hour.',
-    szarkath: 'You fled to another galaxy. The tide follows the moon, and I am its gravity.' },
+  g2: { skids: 'Uncharted sector, same driving. The universe has been warned.', boomer: 'Insect empire with crystal ships. Crystals shatter, mate. Science!',
+    finn: 'New sector. Same ship. Same tape. Different screaming.', mort: 'New sector, new physics? No? Same physics. Pity.',
+    ophelia: 'New sector. New report. The appendix is already longer than the first one.', ember: 'New sector, new arenas. They do not know me yet. Give it an hour.',
+    szarkath: 'You fled to another sector. The tide follows the moon, and I am its gravity.' },
 };
 // v18: one-time callouts (per session) that explain what is happening to the ship; voiced as co_<key>
 const CALLOUTS = {
@@ -147,6 +147,23 @@ const CALLOUTS = {
   cube: ['ember', 'Cube ships! The Tessarine Lattice. Rockets, missiles and bombs just bounce off those facets, so lasers and ion cannons only. Yes, Boomer, that includes your favourite toys.'],
   worm: ['skids', 'Wormhole! It swallows missiles, bombs and critters, and us too if the engines can\u2019t out-pull it. Full throttle away, Mort, burn! Or ride it in: a nastier rift on the far side of the map, for four times the pay.'],
   tongue: ['boomer', 'Tongue grapple! A creature has its tongue on us and is reeling us in. Shoot the creature or the tongue to cut free, mate.'],
+  // v19: first-encounter callouts for every special enemy type
+  warden: ['ophelia', 'Warden Shieldfighter! Its energy shield absorbs hits before the hull takes damage. Gunners, break its shield first!'],
+  lancer: ['ophelia', 'Lancer Heavy Fighter on scopes! It fires blue ion bolts that stun our whole ship. Block with the shield or dodge!'],
+  mine: ['skids', 'Seeker Mines! They home straight for our hull. Shoot them down before they close in, or clear them with flak and bombs!'],
+  bomber: ['ember', 'Hammer Bomber inbound! It lobs long-range homing missiles. Shoot the missiles out of the sky or burst the bomber down first!'],
+  kamikaze: ['boomer', 'Kamikaze rammer! That ship is a flying bomb trying to slam our hull. Focus fire and pop it before it reaches us!'],
+  kemp: ['mort', 'EMP Kamikaze! If that thing blows up near us, it will stun our entire ship. Kill it at range!'],
+  kcluster: ['boomer', 'Cluster Kamikaze! It splits into explosive fragments when it pops, so give it room when you blow it up!'],
+  capship: ['ember', 'Multi-port warship! Strip its shields first, then pick off its weapon ports, hangars, and stern engines to cripple it!'],
+  carrier: ['skids', 'Enemy Carrier! Those hangar bays will keep launching fighters until we blast the hangars out!'],
+  dreadnought: ['ophelia', 'Capital Dreadnought! Heavy shields and a spinal ion cannon on the nose. Stay off its centerline and break its ports!'],
+  station: ['ember', 'Battle Station! Armored, shielded, and packed with hangars. Crack the shield and dismantle its batteries one by one!'],
+  hive: ['finn', 'Creature Hive! It keeps spawning hyperspace creatures until we burn the hive down. Focus fire on the nest!'],
+  megaship: ['skids', 'Colossus Mega-Carrier! That monster is covered in batteries and mega-hangars. Carve through its ports section by section!'],
+  overlord: ['ophelia', 'The Drowned Throne! Break its shield, watch the spinal Drowned Lance, and destroy its hangars and batteries across every phase!'],
+  empress: ['ophelia', "Empress Vyx'tal! Watch for her spiral spore barrages and gravity lash—break her shield and tear through her crystal batteries!"],
+  superweapon: ['mort', 'Enemy Superweapon! Crack its shields and destroy every cannon battery and core capacitor before it charges!'],
 };
 const CALLOUT_TOAST = { worm: 'Wormhole pull! Stronger engines escape it: throttle up, afterburner, reroute ENGINES.', cube: 'Tessarine cubes: rockets, missiles and bombs deflect. Lasers and ion cannons only.', pearl: 'Pearl shield: lasers bounce. Bombs, missiles and ion cannons break it.' };
 // v8: the pilot explains each hazard zone only the first time a run meets it
@@ -165,7 +182,7 @@ const FINN_VAR = {
   low: ['Hull critical! Everybody say a quiet thing.', 'Hull critical! I am out of duct tape and out of ideas!', 'One more hit and we are a very short obituary. Hull critical!', 'Hull critical! Find us some cover, right now!'],
 };
 const CARE_VAR = ['Care package dropped! Hull patched and a few shiny things for you. Mireth always pay.', 'Package away! Some hull patches and a few credits. Do not spend it all at once.', 'Special delivery from the Mireth! We fixed your hull and left you a tip.'];
-const THR_TIP = 'Heads up. The engines spool up slowly, so give them a moment. The generator makes five a second. Each reroute square drains a quarter a second, and yes, you can fill all forty. Fill them all and the lights go out in about twenty seconds. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
+const THR_TIP = 'Heads up. The engines spool up slowly, and you can dial thrust all the way down to one percent. The generator makes five a second. Each reroute square drains one power a second, so all forty is minus forty a second. Throttle above forty percent burns up to two a second at full throttle. Forty and below is free.';
 const out = { BARKS, PROG, CALLOUTS, CALLOUT_TOAST, FINN_VAR, CARE_VAR, THR_TIP, VOICE_MAX, csId, csLines, CMD_INTRO_BY, CMD_DEATH_BY, cmdLine, TITLE, TAGLINE, SHIP, CREW, RACES, CMDRS, LTS, cmdInfo, VILLAIN, CATS, WHO, CHAPTERS, EPILOGUE, TAUNTS, SENDS, CAT_COMMS, CMD_INTRO, CMD_DEATH, BOSS_LINES, FINN_LINES, chapterOf, SEQ12, INTRO, ZONE_LINES };
 if (typeof module !== 'undefined' && module.exports) module.exports = out; else root.STORY = out;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
-// Spacebelts Optional v11: shared game data for the server (require) and the client (window.DEFS)
+// Seatbelts are Optional v19: shared game data for the server (require) and the client (window.DEFS)
 (function (root) {
 const PI = Math.PI;
-const VERSION = 18;
+const VERSION = 19;
 const ARENA = 4200;                       // half-size of the mission map (v4: was 3200)
 const EFIRE_WEAK_LV = 5, EFIRE_WEAK = 0.6; // enemy fire does 60% damage on mission levels 1-5, full from level 6
 const REPAIR_CFG = { base: 20, drone: 1.5, mgMax: 1.0, clickDiv: 300, botCps: 1.5 }; // repair: base seconds per section, drone-off speed multiplier, minigame max bonus, click strength on the Repair Bay
@@ -10,7 +10,7 @@ const MONEY_MULT = 1.1;                   // v5: about 10% more credits for ever
 // v11: generator makes `base` energy/s; each filled square drains a fixed amount (v18: 0.25/s). Throttle drain is separate (max 2/s).
 // v18: 40 squares (4 rows x 10), all of them can be filled at once. Each square drains 0.25/s (40 = 10/s: the base generator holds 20 squares, a fully upgraded one holds all 40)
 //   and gives half the old per-square effect, so 20 squares = the old 10-square maximum and all 40 = twice that.
-const RR_ROW = 10, RR_SQ = 0.25;
+const RR_ROW = 10, RR_SQ = 1;
 const RR_CFG = { max: 40, row: RR_ROW, sq: RR_SQ, base: 5.0, drain: Array.from({ length: 41 }, (_, i) => i * RR_SQ / 5), regenCap: 3.0, lock: 20, lockThr: 0.25,
   eng: 0.01125, acc: 0.06, turn: 0.015, wpn: 0.0375, shd: 0.075, rep: 0.0225, shHp: 0.075, shDr: 0.025, ion: 0.03 };   // v10: turn = pilot turn rate per engine slot; ion = ion-bolt recharge per shield slot
    // shd = recharge speed per slot; shHp = +max shield HP per slot; shDr = shield damage reduction per slot
@@ -120,7 +120,7 @@ const INNATE = { pilot: 'roll', gun: 'rapid', engineer: 'bomb', shield: 'fortify
 const SUPPORT = {
   pilot:     { id: 'overwatch', n: 'Overwatch',     cd: 24, cost: 400, tgt: 'gunners', d: 'Gunners fire 40% faster for 6s' },
   gun:       { id: 'cover',     n: 'Covering Fire', cd: 24, cost: 400, tgt: 'shield',  d: 'Shield arc +25° and regen +50% for 6s' },
-  engineer:  { id: 'kick',      n: 'Throttle Kick', cd: 22, cost: 400, tgt: 'pilot',   d: 'Gives the pilot a +50% speed burst for 4s' },
+  engineer:  { id: 'kick',      n: 'Overclock Nose', cd: 24, cost: 400, tgt: 'pilot',  d: 'Gives the pilot +75% shooting speed for 4s' },
   shield:    { id: 'medfield',  n: 'Med-Field',     cd: 24, cost: 400, tgt: 'repair',  d: 'Repair work runs 60% faster for 6s' },
   repair:    { id: 'feed',      n: 'Power Feed',    cd: 22, cost: 400, tgt: 'engineer',d: 'Dumps 40 energy into the engineer pool and +8/s regen for 5s' }
 };
@@ -133,9 +133,9 @@ const N = (id, n, fx, ab) => ({ id, n, fx: fx || {}, ab: ab || null });
 const TREES = {
   pilot: { name: 'Flight', rows: [
     [N('p_ace', 'Ace Reflexes', { graze: 0.1 }), N('p_trim', 'Trim Tabs', { turn: 0.2 }), N('p_lens', 'Focused Lenses', { nDmg: 0.25 }), N('p_cap', 'Rapid Capacitor', { nRate: 0.25 }), N('p_barrel', 'Long Barrel', { nRange: 0.25 })],
-    [N('p_volley', 'Lock-On Volley', {}, 'volley'), N('p_snap', 'Snap Roll', { rollInv: 0.4, cdr: 0.12 }), N('p_cry', 'Battle Cry', {}, 'cry'), N('p_sync', 'Gun Sync', { crewRof: 0.08 })],
+    [N('p_volley', 'Lock-On Volley', {}, 'volley'), N('p_snap', 'Snap Roll', { rollInv: 0.4, cdr: 0.12 }), N('p_cry', 'War Cry', { crewRof: 0.1, nRate: 0.1 }), N('p_sync', 'Gun Sync', { crewRof: 0.08 })],
     [N('p_evade', 'Evasive Flight', { graze: 0.08, turn: 0.15 }), N('p_lance', 'Lance Nose', { nPierce: 1 }), N('p_over', 'Overpowered Nose', { nDmg: 0.25, nRate: 0.15 })],
-    [N('p_flare', 'Flare Burst', {}, 'flare'), N('p_strafe', 'Strafing Run', {}, 'strafe'), N('p_rally', 'Rally Point', {}, 'rally')],
+    [N('p_flare', 'Flare Burst', {}, 'flare'), N('p_strafe', 'Strafing Run', {}, 'strafe'), N('p_rally', 'Fleet Standard', { crewRof: 0.12, hull: 2 })],
     [N('p_acefleet', 'Ace of the Fleet', { graze: 0.2, turn: 0.3, nRate: 0.3, nDmg: 0.2 }), N('p_flag', 'Flagship Command', { crewRof: 0.15, buff: 3, hull: 4 }), N('p_wing', 'Wing Commander', { nPierce: 1, graze: 0.1, crewRof: 0.1, hull: 3 })]],
     inf: [['i_turn', 'Trim Tuning', 'turn', 0.10], ['i_nose', 'Nose Coils', 'nDmg', 0.10], ['i_nrate', 'Nose Cycler', 'nRate', 0.10], ['i_strafe', 'Strafe Thrusters', 'strafe', 0.10]],
     big: [['b_armor', 'Reinforced Cockpit', 'Cockpit section +1 HP', 450, 0, {}], ['b_tc', 'Targeting Computer', 'Nose laser auto-aims at enemies within 15°', 700, 1, {}], ['b_bulwark', 'Bulwark Shield', 'Unlocks a new ability: a 5s hard-light shield in front of the cockpit that blocks ALL damage from the front (30s cooldown)', 900, 1, {}]],
@@ -143,10 +143,10 @@ const TREES = {
       ['hmsl', 'Homing Missiles', 'Long-range fast yellow missiles fired 45° off the nose, alternating sides; they arc around and hit from behind'], ['pulse', 'Pulse Array', 'A rapid stream of light yellow pulses beside the nose gun'], ['lance', 'Lance Cannon', 'A slow, heavy yellow lance bolt that pierces everything in its path']] },
   gun: { name: 'Gunnery', rows: [
     [N('g_cells', 'Power Cells', { dmg: 0.2 }), N('g_cycle', 'Fast Cycler', { rof: 0.2 }), N('g_swivel', 'Swivel Mount', { slew: 0.3 }), N('g_long', 'Long Barrels', { range: 0.25 }), N('g_breaker', 'Shield Breaker', { sBreak: 0.5 })],
-    [N('g_flak', 'Flak Screen', {}, 'flak'), N('g_lance', 'Lance Bolts', { pierce: 1 }), N('g_over', 'Overcharge', {}, 'overcharge'), N('g_wide', 'Wide Mount', { arcG: 25 })],
+    [N('g_flak', 'Flak Screen', {}, 'flak'), N('g_lance', 'Lance Bolts', { pierce: 1 }), N('g_over', 'Overcharged Coils', { dmg: 0.18, sBreak: 0.35 }), N('g_wide', 'Wide Mount', { arcG: 25 })],
     [N('g_hot', 'Hot Barrels', { rof: 0.2, dmg: 0.1 }), N('g_mark', 'Marksman', { crit: 0.12 }), N('g_track', 'Tracking Computer', { slew: 0.3, range: 0.15 })],
-    [N('g_barrage', 'Barrage', {}, 'barrage'), N('g_dead', 'Deadeye', {}, 'deadeye'), N('g_supp', 'Suppressive Fire', {}, 'suppress')],
-    [N('g_master', 'Gun Master', { dmg: 0.35, rof: 0.25, crit: 0.1 }), N('g_fort', 'Fortress Turret', { pd: 20, range: 0.3, pierce: 1, sBreak: 0.5 }), N('g_paint', 'Target Paint', {}, 'paint')]],
+    [N('g_barrage', 'Barrage', {}, 'barrage'), N('g_dead', 'Deadeye', {}, 'deadeye'), N('g_supp', 'Suppressive Mount', { rof: 0.22, pierce: 1 })],
+    [N('g_master', 'Gun Master', { dmg: 0.35, rof: 0.25, crit: 0.1 }), N('g_fort', 'Fortress Turret', { pd: 20, range: 0.3, pierce: 1, sBreak: 0.5 }), N('g_paint', 'Weak-Point Optics', { crit: 0.15, sBreak: 0.6, dmg: 0.2 })]],
     inf: [['i_dmg', 'Coil Tuning', 'dmg', 0.10], ['i_rof', 'Cycler', 'rof', 0.10], ['i_rng', 'Barrel Lapping', 'range', 0.10]],
     big: [['b_armor', 'Armored Turret', 'Your turret section +1 HP', 450, 0, {}], ['b_twin', 'Twin-Linked Barrels', 'Every turret shot fires 2 bolts', 750, 1, {}]],
     ports: [['rockets', 'Rocket Turret', 'Slow homing red-glow rockets with splash, fire with your guns'], ['beam', 'Beam Turret', 'Continuous red beam: short range, ignores shot speed'], ['scatter', 'Scatter Turret', '5-bolt red spread, shorter range'], ['sniper', 'Sniper Turret', 'Slow, very fast, bright high-damage rail shot that pierces armor'], ['laser', 'Laser Cannon', 'Just another laser cannon, identical to your starting one'], ['flak', 'Flak Turret', 'Fast flak shells that burst in a wide cloud of shrapnel; great against fighter squadrons']] },
@@ -154,7 +154,7 @@ const TREES = {
     [N('e_limp', 'Limp Mode', { limp: 0.35 }), N('e_turbine', 'Tuned Turbines', { speed: 0.12 }), N('e_reactor', 'Reactor Tuning', { regen: 0.3 }), N('e_conduit', 'Power Conduits', { pipEff: 0.3 }), N('e_caps', 'Capacitor Banks', { emax: 30 })],
     [N('e_burn', 'Afterburner', {}, 'burner'), N('e_ram', 'Ram Plating', { ram: 1 }), N('e_bomb', 'Bomb Fuses', { bombCd: 0.2, bombRad: 0.15 }), N('e_relay', 'Quick Relays', { cdr: 0.15 })],
     [N('e_damp', 'Inertial Dampers', { burn: 1, speed: 0.08 }), N('e_split', 'Twin Bombs', { bombN: 1 }), N('e_fusion', 'Fusion Core', { regen: 0.3, emax: 20 })],
-    [N('e_warp', 'Micro-Jump', {}, 'warp'), N('e_seismic', 'Seismic Charge', {}, 'seismic'), N('e_surge', 'Power Surge', {}, 'surge')],
+    [N('e_warp', 'Micro-Jump', {}, 'warp'), N('e_seismic', 'Seismic Charge', {}, 'seismic'), N('e_surge', 'Overdrive Relays', { cdr: 0.18, regen: 0.35, pipEff: 0.15 })],
     [N('e_hyper', 'Hyperdrive Core', { speed: 0.2, regen: 0.5, pipEff: 0.3 }), N('e_master', 'Master Engineer', { cdr: 0.25, buff: 3, bombDmg: 0.4 }), N('e_demo', 'Demolition Chief', { bombDmg: 0.5, bombRad: 0.3, bombN: 1 })]],
     inf: [['i_speed', 'Injector Tune', 'speed', 0.10], ['i_regen', 'Reactor Trim', 'regen', 0.10], ['i_bomb', 'Bomb Charges', 'bombDmg', 0.10]],
     big: [['b_armor', 'Armored Nacelles', 'Engine section +1 HP', 450, 0, {}], ['b_hyper', 'Hyper Reactor', '+40 generator capacity, +40% generator output', 800, 1, { emax: 40, regen: 0.4 }]],
@@ -163,7 +163,7 @@ const TREES = {
     [N('s_hard', 'Hardened Field', { shHp: 2 }), N('s_emit', 'Fast Emitters', { shSpin: 0.4 }), N('s_absorb', 'Absorber', { absorb: 0.5 }), N('s_regen', 'Field Regen', { shRegen: 0.15 }), N('s_wide', 'Wide Emitter', { shArc: 10 })],
     [N('s_bubble', 'Barrier Bubble', {}, 'bubble'), N('s_layer', 'Layered Field', { shHp: 3 }), N('s_lance', 'Shield Lance', {}, 'lance'), N('s_settle', 'Quick Settle', { shRegen: 0.2 })],
     [N('s_mirror2', 'Mirror Field', { reflect: 0.15 }), N('s_dense', 'Dense Field', { shHp: 3, shArc: 5 }), N('s_overflow', 'Overflow', { absorb: 0.4, shRegen: 0.1 })],
-    [N('s_aegis', 'Aegis Link', {}, 'aegis'), N('s_nova', 'Nova Lance', {}, 'nova'), N('s_reboot', 'Emergency Reboot', {}, 'reboot')],
+    [N('s_aegis', 'Aegis Plating', { shHp: 4, shRegen: 0.15 }), N('s_nova', 'Capacitor Surge', { lanceDmg: 0.6, shArc: 12, reflect: 0.15 }), N('s_reboot', 'Emergency Reboot', {}, 'reboot')],
     [N('s_bastion', 'Bastion', { shHp: 6, shArc: 15, shRegen: 0.2 }), N('s_warden', 'Warden of the Fleet', { reflect: 0.25, lanceDmg: 1, buff: 3, shHp: 2 }), N('s_focus', 'Lance Master', { lanceDmg: 0.8, shHp: 3 })]],
     inf: [['i_arc', 'Arc Emitter', 'shArc', 5], ['i_shp', 'Field Capacitor', 'shHp', 2], ['i_spin', 'Gyro Trim', 'shSpin', 0.10], ['i_siphon', 'Energy Siphon', 'absorb', 0.10]],   // v11: uncapped upgrades (except arc) go up 10% / +2 HP per level
     big: [['b_armor', 'Hardened Generator', 'Deflector section +1 HP', 450, 0, {}], ['b_cap', 'Capacitor Array', '+4 shield HP', 700, 1, { shHp: 4 }]],
@@ -171,8 +171,8 @@ const TREES = {
   repair: { name: 'Repair', rows: [
     [N('r_quick', 'Quick Hands', { rep: 0.25 }), N('r_dlaser', 'Drone Lasers', { dDmg: 0.3 }), N('r_welder', 'Hull Welder', { hullRegen: 0.03 }), N('r_kits', 'Field Kits', { selfPatch: 1 }), N('r_darmor', 'Drone Armor', { dHp: 3 })],
     [N('r_nano', 'Nano Swarm', {}, 'nano'), N('r_band', 'Wide Tolerance', { band: 0.35 }), N('r_od', 'Drone Overdrive', {}, 'droneod'), N('r_emerg', 'Emergency Protocol', { emerg: 0.25 })],
-    [N('r_reinf', 'Reinforced Sections', { portHp: 1 }), N('r_twin', 'Twin Drone', { drones: 1 }), N('r_stim', 'Stim Shot', {}, 'stim')],
-    [N('r_restore', 'Restoration', {}, 'restore'), N('r_swarm', 'Drone Swarm', {}, 'swarm'), N('r_medic', 'Field Medic', {}, 'medic')],
+    [N('r_reinf', 'Reinforced Sections', { portHp: 1 }), N('r_twin', 'Twin Drone', { drones: 1 }), N('r_stim', 'Crew Stimulants', { rep: 0.25, band: 0.2 })],
+    [N('r_restore', 'Restoration', {}, 'restore'), N('r_swarm', 'Drone Hangar', { drones: 1, dRate: 0.25, dHp: 2 }), N('r_medic', 'Triage Protocol', { rep: 0.35, hullRegen: 0.04, portHp: 1 })],
     [N('r_chief', 'Chief Engineer', { rep: 0.5, hullRegen: 0.05, portHp: 1 }), N('r_cmdr', 'Drone Commander', { drones: 1, dDmg: 0.5, dRate: 0.5 }), N('r_miss', 'Drone Ordnance', { dMsl: 1, dDmg: 0.25, dHp: 2 })]],
     inf: [['i_rep', 'Better Tools', 'rep', 0.10], ['i_ddmg', 'Drone Coils', 'dDmg', 0.10], ['i_hreg', 'Nano Paste', 'hullRegen', 0.01]],
     big: [['b_armor', 'Armored Bay', 'Repair bay section +1 HP', 450, 0, {}], ['b_auto', 'Auto-Repair Matrix', 'Knocked-out sections slowly repair themselves', 800, 1, {}]],
@@ -475,8 +475,8 @@ const V15 = {
   KIND_TYPES: { haven: ['defend'], planet: ['defend', 'hostages', 'passengers', 'pirates'], station: ['station', 'defend2', 'siege'], convoy: ['escort'], sector: ['pirates', 'survival', 'bombrun'], nebula: ['pirates', 'flagship'], sun: ['pirates', 'flagship'], mine: ['bombrun', 'pirates'], belt: ['passengers', 'pirates'], outpost: ['wellstation', 'station', 'siege'] },
   KIND_MOD: { nebula: 'nebula', mine: 'rad', belt: 'asteroids', sun: 'none', planet: 'none', station: 'none', outpost: 'wells', sector: 'none', convoy: 'none', haven: 'none' },
   GAL: [null,
-    { name: 'The Vexmoor Reach', foe: 'the Wicked Kingdom', boss: 'the Drowned King', species: 'Saurian', weapon: 'Worldbreaker planet cannon', wkind: 'planet', N: 26 },
-    { name: 'The Sylith Expanse', foe: 'the Sylith Hive-Empire', boss: "Empress Vyx'tal", species: 'Sylith (insectoid crystal)', weapon: 'Sun Crusher', wkind: 'sun', N: 30 }],
+    { name: 'The Hollow Reach', foe: 'the Wicked Kingdom', boss: 'the Drowned King', species: 'Saurian', weapon: 'Worldbreaker planet cannon', wkind: 'planet', N: 12 },
+    { name: 'The Sylith Sector', foe: 'the Sylith Hive-Empire', boss: "Empress Vyx'tal", species: 'Sylith (insectoid crystal)', weapon: 'Sun Crusher', wkind: 'sun', N: 14 }],
   G2_HP: 1.5, G2_EN: 1.3, G2_LV: 3, DISC_P: 0.55, SPREAD_P: 0.3, BOSS2_AT: 8
 };
 // v18: the Tessarine Lattice: shimmering teal-and-black cube ships. Rockets, missiles and bombs deflect off their facets: only lasers and ion cannons hurt them.
@@ -496,7 +496,7 @@ ETYPES.push(
 );
 // v17: three map levels (galaxy -> sector -> star system). Suns, planets with their own orbit/spin/tilt, fleets that move every turn.
 const V17 = {
-  SYS_KINDS: ['haven', 'planet', 'sun', 'mine', 'belt', 'outpost', 'secret', 'source'],          // these locations are solar systems
+  SYS_KINDS: ['haven', 'planet', 'sun', 'mine', 'belt', 'outpost', 'secret', 'source', 'station', 'convoy', 'sector', 'nebula'],   // v19: every system in the sector has planets
   SUNS: { yellow: { n: 'Yellow star', c: '#ffd24a', c2: '#fff3b0', r: 34, w: 30 }, orange: { n: 'Orange dwarf', c: '#ff9a3a', c2: '#ffd8a0', r: 28, w: 18 },
     red: { n: 'Red dwarf', c: '#ff5a3a', c2: '#ffb090', r: 22, w: 20 }, blue: { n: 'Blue giant', c: '#7ab8ff', c2: '#e8f4ff', r: 48, w: 8 },
     white: { n: 'White dwarf', c: '#e8f0ff', c2: '#ffffff', r: 14, w: 8 }, binary: { n: 'Binary stars', c: '#ffc04a', c2: '#fff0c0', r: 24, w: 10 },
@@ -509,8 +509,8 @@ const V17 = {
   RAID_LATE: { lv: 1, diff: 2 },                     // after the boss fled there: beatable with a little challenge
   KFLEET: 0.22, KSTR: [3, 6], REINF: 3
 };
-MTYPES.jump = { n: 'The Great Wormhole', d: 'Peace has broken out. A gigantic wormhole has opened to another galaxy. Do we go?', adv: 1, v13: 1 };
-MTYPES.stay = { n: 'Stay and keep the peace', d: 'Stay in this galaxy for now. The wormhole will still be there.', adv: 1, v13: 1 };
+MTYPES.jump = { n: 'The Great Wormhole', d: 'Peace has broken out. A gigantic wormhole has opened to an uncharted sector. Do we go?', adv: 1, v13: 1 };
+MTYPES.stay = { n: 'Stay and keep the peace', d: 'Stay in this sector for now. The wormhole will still be there.', adv: 1, v13: 1 };
 MTYPES.cannonbase = { n: 'Raid the Secret Base', d: 'The Kingdom is researching a planet-destroying weapon here. Destroy the prototype before it is ever armed', adv: 1, v13: 1 };
 MTYPES.cannon = { n: 'FINAL STAND', d: 'Every allied fleet you liberated flies with you. Destroy the armed superweapon and the boss before more worlds die', adv: 1, v13: 1 };
 MTYPES.finale2 = { n: 'The Sylith Empress', d: "Face Empress Vyx'tal: spiral spore barrages and a gravity lash that drags you into her thorns", adv: 1, v13: 1 };

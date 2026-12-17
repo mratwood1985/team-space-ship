@@ -433,6 +433,9 @@ function planetCanvas(pl) {
 
 // starfield + nebula
 const STARS = []; for (let l = 0; l < 3; l++) for (let i = 0; i < 120; i++) STARS.push({ l, x: random() * 2000, y: random() * 2000, s: random() * 1.3 + 0.3 + l * 0.35, c: ['#9bf', '#fff', '#ffd', '#cdf'][floor(random() * 4)] });
+STARS.sort((a, b) => a.l - b.l || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0));
+let bgPlCache = { k: '', c: null };
+function bgPlanetSpr(pl, sz) { const s2 = max(64, round(sz / 32) * 32), k = pl.seed + '|' + pl.kind + '|' + s2; if (bgPlCache.k === k && bgPlCache.c) return bgPlCache.c; const pc = planetCanvas(pl, 512), c = document.createElement('canvas'); c.width = c.height = s2; const g = c.getContext('2d'); g.globalAlpha = 0.6; g.drawImage(pc, 0, 0, s2, s2); bgPlCache = { k, c }; return c; }
 function drawStars() {
   let lastC = null, lastA = -1;
   const n = QUAL.starLayers * 120;
@@ -446,7 +449,7 @@ function drawStars() {
   }
   cx.globalAlpha = 1;
 }
-const neb = document.createElement('canvas'); neb.width = neb.height = 512; { const g = neb.getContext('2d'); for (let i = 0; i < 9; i++) { const x = random() * 512, y = random() * 512, r = 80 + random() * 160, col = ['#3a1a6a', '#6a1a3a', '#1a3a6a', '#2a1050'][i % 4]; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, col + '40'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); } } }
+const neb = document.createElement('canvas'); neb.width = neb.height = 512; { const g = neb.getContext('2d'); g.fillStyle = '#04050c'; g.fillRect(0, 0, 512, 512); g.globalAlpha = 0.9; for (let i = 0; i < 9; i++) { const x = random() * 512, y = random() * 512, r = 80 + random() * 160, col = ['#3a1a6a', '#6a1a3a', '#1a3a6a', '#2a1050'][i % 4]; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, col + '40'); gr.addColorStop(1, col + '00'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); } } g.globalAlpha = 1; }
 // v16: glow sprites are cached per (colour, radius). Fractional radii are bucketed (callers pass a destination size) and colours are
 // snapped to a 5-bit-per-channel grid (±4/255: invisible on a soft glow), so pulsing/variant/power-tinted glows reuse sprites instead of
 // creating a new canvas + gradient every frame; the cache is also capped (oldest dropped) so a long session cannot grow it without bound.
@@ -625,7 +628,7 @@ const K = {}; let mouse = { x: 0, y: 0, down: 0 }, thr = 0.65, rtSel = -1, acts 
 const joy = { on: 0, id: null, vx: 0, vy: 0, lastA: -PI / 2 }, tb = { f: 0, as: 0 };
 function act(a) { acts.push(a); }
 function rapTake() { const n = rapClicks; rapClicks = 0; return n; }
-function setThr(v) { thr = clamp(v, 0.25, 1); }
+function setThr(v) { thr = clamp(Math.round(v * 100) / 100, 0.01, 1); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && !joined) launch(); return; }
   const k = e.key.toLowerCase(); if (k === ' ' || k === 'tab') e.preventDefault(); if (K[k]) return; K[k] = 1; audioInit(); if (!joined) return;
@@ -639,7 +642,7 @@ addEventListener('keydown', e => {
   if (me.role === REPAIR && k === 'g') act('dr');
   if (k === ' ' && me.role !== REPAIR && lastSnap && lastSnap.ph === 'mission' && lastSnap.sh.dn[REPAIR]) rapHit();
   if (me.role === REPAIR && k >= '0' && k <= '6') rtSel = k === '0' ? HULL_T : +k - 1;
-  if (me.role === ENG && k === 'arrowup') { setThr(thr + 0.125); e.preventDefault(); } if (me.role === ENG && k === 'arrowdown') { setThr(thr - 0.125); e.preventDefault(); }   // v6: S is an ability key now, engine throttle moved to the arrow keys / wheel
+  if (me.role === ENG && k === 'arrowup') { setThr(thr < 0.1 ? thr + 0.03 : thr + 0.1); e.preventDefault(); } if (me.role === ENG && k === 'arrowdown') { setThr(thr <= 0.1 ? thr - 0.03 : thr - 0.1); e.preventDefault(); }   // v6: S is an ability key now, engine throttle moved to the arrow keys / wheel
 });
 addEventListener('keyup', e => { K[e.key.toLowerCase()] = 0; });
 addEventListener('blur', () => { for (const k in K) K[k] = 0; mouse.down = 0; });
@@ -917,7 +920,7 @@ const MGF = {
     mgGood(ok, dt, 1.2);
     g.strokeStyle = '#123'; g.lineWidth = 1; for (let x = 0; x <= MGW; x += 30) { g.beginPath(); g.moveTo(x, 24); g.lineTo(x, MGH); g.stroke(); } for (let y = 24; y <= MGH; y += 30) { g.beginPath(); g.moveTo(0, y); g.lineTo(MGW, y); g.stroke(); }
     g.strokeStyle = ok ? '#6f6' : '#fa4'; g.lineWidth = 2; g.beginPath(); g.arc(bx, by, 28 * tol, 0, 7); g.stroke();
-    g.fillStyle = ok ? '#6f6' : '#fa4'; g.shadowColor = g.fillStyle; g.shadowBlur = 12; g.beginPath(); g.arc(bx, by, 8, 0, 7); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = ok ? 'rgba(102,255,102,.32)' : 'rgba(255,170,68,.32)'; g.beginPath(); g.arc(bx, by, 13, 0, 7); g.fill(); g.fillStyle = ok ? '#6f6' : '#fa4'; g.beginPath(); g.arc(bx, by, 8, 0, 7); g.fill();
     g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(MG.mx - 9, MG.my); g.lineTo(MG.mx + 9, MG.my); g.moveTo(MG.mx, MG.my - 9); g.lineTo(MG.mx, MG.my + 9); g.stroke();
   },
   seq(g, dt, tol) {
@@ -944,7 +947,7 @@ const MGF = {
     const X = v => (v + 1) / 2 * 300 + 30; g.fillStyle = '#0a1420'; g.fillRect(30, 60, 300, 56); g.strokeStyle = '#456'; g.strokeRect(30, 60, 300, 56);
     g.fillStyle = 'rgba(60,255,90,.4)'; g.fillRect(X(S.c - hw), 60, X(S.c + hw) - X(S.c - hw), 56); g.strokeStyle = '#6f6'; g.strokeRect(X(S.c - hw), 60, X(S.c + hw) - X(S.c - hw), 56);
     g.strokeStyle = '#1b3550'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(30 + i * 37.5, 60); g.lineTo(30 + i * 37.5, 116); g.stroke(); }
-    g.fillStyle = ok ? '#fff' : '#f84'; g.shadowColor = g.fillStyle; g.shadowBlur = 8; g.fillRect(X(p) - 2, 52, 4, 72); g.shadowBlur = 0;
+    g.fillStyle = ok ? 'rgba(255,255,255,.3)' : 'rgba(255,136,68,.3)'; g.fillRect(X(p) - 5, 52, 10, 72); g.fillStyle = ok ? '#fff' : '#f84'; g.fillRect(X(p) - 2, 52, 4, 72);
     if (MG.fl > 0) { MG.fl -= dt; g.fillStyle = 'rgba(255,60,60,.25)'; g.fillRect(0, 24, MGW, MGH); }
   },
   dial(g, dt, tol) {
@@ -961,7 +964,7 @@ const MGF = {
     if (MG.dn && abs(MG.my - seamY(MG.mx, S.ph)) < 15 * tol && abs(MG.mx - (30 + S.prog)) < 46) { on = true; S.prog = max(S.prog, MG.mx - 30); }
     mgGood(on, dt, 0.7); if (S.prog >= 298) { S.ph = Math.random() * 6; S.prog = 0; MG.boost = 1; }
     g.lineWidth = 10; g.strokeStyle = '#1c2a3c'; g.beginPath(); for (let x = 30; x <= 330; x += 4) g[x === 30 ? 'moveTo' : 'lineTo'](x, seamY(x, S.ph)); g.stroke();
-    g.lineWidth = 5; g.strokeStyle = '#ff9a3a'; g.shadowColor = '#fa4'; g.shadowBlur = 8; g.beginPath(); for (let x = 30; x <= 30 + S.prog; x += 4) g[x === 30 ? 'moveTo' : 'lineTo'](x, seamY(x, S.ph)); g.stroke(); g.shadowBlur = 0;
+    g.lineWidth = 5; g.strokeStyle = '#ff9a3a'; g.beginPath(); for (let x = 30; x <= 30 + S.prog; x += 4) g[x === 30 ? 'moveTo' : 'lineTo'](x, seamY(x, S.ph)); g.stroke();
     g.fillStyle = '#9ab'; g.fillRect(30 + S.prog - 1, seamY(30 + S.prog, S.ph) - 12, 2, 24);
     if (on) { for (let i = 0; i < 4; i++) { g.fillStyle = '#ffe9a0'; g.fillRect(MG.mx + (Math.random() - 0.5) * 18, MG.my + (Math.random() - 0.5) * 18, 2, 2); } }
     g.strokeStyle = on ? '#fff' : MG.dn ? '#f84' : '#9ab'; g.lineWidth = 2; g.beginPath(); g.arc(MG.mx, MG.my, 8, 0, 7); g.stroke();
@@ -1021,7 +1024,7 @@ function repPanel(s) {
   if (down) m = '<span class="r">⚠ YOUR REPAIR BAY IS DESTROYED.</span> You cannot repair ports or launch drones. Your crewmates are clicking it back online (they must repair it).';
   else if (t < 0) m = anyDmg ? '<b class="y">▶ Click a damaged port below to start repairing it.</b> Repair then runs automatically; the minigame makes it faster.' : '<span class="g">All systems nominal.</span> Repairs start when you click a damaged port.';
   else m = `Repairing <b class="y">${t === HULL_T ? 'Hull' : secName(t)}</b> · speed <b class="c">×${mult.toFixed(2)}</b> <small>(minigame up to +100%${off ? ', drone recalled +50%' : ''})</small>`;
-  const key = [down, t, off, m, rtSel, sh.h.toFixed(1), sh.hm, sh.sc.map((v, k) => v < 0 ? '-' : round(v * 100) + (sh.dn[k] ? 'd' : '')).join(','), sh.dr.length, s.mk].join('|');
+  const key = [down, t, off, m, rtSel, sh.h.toFixed(1), sh.hm, sh.sc.map((v, k) => v < 0 ? '-' : round(v * 100) + (sh.dn[k] ? 'd' : '')).join(','), (sh.sch || []).join(','), (sh.scm || []).join(','), sh.dr.length, s.mk].join('|');
   if (repKey !== key) {
     repKey = key; $('repmsg').innerHTML = m;
     const hf = sh.h / sh.hm; $('hbi').style.width = round(hf * 100) + '%'; $('hbi').style.background = hcol(hf, 0); $('hbt').textContent = round(sh.h) + ' / ' + round(sh.hm) + ' HP';
@@ -1032,7 +1035,7 @@ function repPanel(s) {
       $('hlist').innerHTML = ids.map(k => `<div class="hr" data-t="${k}"><span class="hn">${k < 6 ? (k + 1) + ' ' : ''}${secShort(k)}</span><div class="hb"><i></i></div><b></b><em></em></div>`).join(''); }
     $('hlist').querySelectorAll('.hr').forEach(r => { const k = +r.dataset.t, f = sh.sc[k], dn = sh.dn[k], dmg = dn || f < 0.995, lock = k === REPAIR && down;
       r.className = 'hr' + (dn ? ' dn' : '') + (dmg ? ' dmg' : '') + (rtSel === k ? ' sel' : '') + (t === k ? ' act' : '') + (lock ? ' lock' : '');
-      const bi = r.querySelector('.hb i'); bi.style.width = round(f * 100) + '%'; bi.style.background = hcol(f, dn); r.querySelector('b').textContent = dn ? 'DOWN' : round(f * 100) + '%'; r.querySelector('em').textContent = t === k ? 'REPAIRING' : lock ? 'locked' : dmg ? 'click to repair' : ''; });
+      const bi = r.querySelector('.hb i'); bi.style.width = round(f * 100) + '%'; bi.style.background = hcol(f, dn); const ch = sh.sch && sh.sch[k] != null ? sh.sch[k] : +(f * 3).toFixed(1), cm = sh.scm && sh.scm[k] ? sh.scm[k] : 3, fm = v => Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1), bEl = r.querySelector('b'); bEl.textContent = dn ? `DOWN 0/${fm(cm)}` : `${fm(ch)}/${fm(cm)} HP`; bEl.className = cm > 3.05 ? 'up' : ''; r.querySelector('em').textContent = t === k ? 'REPAIRING' : lock ? 'locked' : dmg ? 'click to repair' : ''; });
     const d = $('drnb'); d.disabled = down; d.className = off ? 'off' : '';
     d.innerHTML = down ? '🛸 Drone unavailable: Repair Bay destroyed' : off ? '🛸 DRONE RECALLED · <b>repairing 50% faster</b><small>click (or G) to launch the drone again</small>' : `🛸 ${s.sh.dr.filter(Boolean).length} DRONE${s.sh.dr.filter(Boolean).length === 1 ? '' : 'S'} OUT · <b>click this (or G) to RECALL: repairs 50% faster</b><small>they fly themselves. <b>Click the map</b> to send them to a spot, right-click = back to auto</small>`;
   }
@@ -1062,14 +1065,14 @@ function rrBuild() {
     if (e.target.dataset.u !== undefined) { act('u' + (k + 1)); return; } if (e.target.dataset.d !== undefined) { act('d' + (k + 1)); return; }
     if (sg) { const idx = [...sg.parentNode.children].indexOf(sg) + 1, want = idx === P[k] ? idx - 1 : idx; let diff = want - P[k]; const used = P[0] + P[1] + P[2] + P[3]; if (diff > 0) diff = min(diff, RR_CFG.max - used); for (let q = 0; q < abs(diff); q++) act((diff > 0 ? 'u' : 'd') + (k + 1)); }
   });
-  $('rrclear').onclick = () => act('z'); $('thr-').onclick = () => setThr(thr - 0.125); $('thr+').onclick = () => setThr(thr + 0.125);
+  $('rrclear').onclick = () => act('z'); $('thr-').onclick = () => setThr(thr <= 0.1 ? thr - 0.03 : thr - 0.1); $('thr+').onclick = () => setThr(thr < 0.1 ? thr + 0.03 : thr + 0.1);
 }
 function engPanel(s) {
   rrBuild(); const sh = s.sh, P = sh.pip, used = sh.eu, lock = sh.lk > 0, st = me.tr && D.treeStats('engineer', me.tr.engineer), pe = 1 + (st ? st.pipEff || 0 : 0), dn = sh.dn[ENG];
   const td = sh.td || 0, net = lock ? sh.em / RR_CFG.lock : sh.rg - sh.rd * (dn ? 0 : 1) - td;
   const key = [P.join(), used, lock, dn, round(sh.en), sh.em, sh.rd, sh.rg, round(sh.lk), round(thr * 100), sh.spd, td, round(sh.thr * 100), me.tr ? JSON.stringify(st && st.pipEff) : ''].join('|');
   if (engPanel.k === key) return; engPanel.k = key;
-  $('rrused').innerHTML = `slots <b class="${used >= RR_CFG.max ? 'r' : 'y'}">${used}/${RR_CFG.max}</b> · <span class="small">gen ${RR_CFG.base}/s · ${RR_CFG.sq}/s per square · all 40 can be filled · throttle max 2/s</span>`;
+  $('rrused').innerHTML = `slots <b class="${used >= RR_CFG.max ? 'r' : 'y'}">${used}/${RR_CFG.max}</b> · <span class="small">gen ${RR_CFG.base}/s · −${RR_CFG.sq}/s per slot (40 = −${RR_CFG.max}/s) · throttle max 2/s</span>`;
   const f = clamp(sh.en / sh.em, 0, 1); $('rrbar').style.width = (f * 100) + '%'; $('rrbar').style.background = lock ? 'linear-gradient(180deg,#fff6,#0003),#c33' : f < 0.25 ? 'linear-gradient(180deg,#fff6,#0003),#f84' : 'linear-gradient(180deg,#fff6,#0003),#ffd54a';
   $('rrenv').textContent = `${round(sh.en)} / ${sh.em}`;
   $('rrnet').innerHTML = lock ? `<span class="r">recharging +${(sh.em / RR_CFG.lock).toFixed(1)}/s</span>` : `generator <b class="g">+${sh.rg.toFixed(1)}</b> · drain <b class="r">−${(dn ? 0 : sh.rd).toFixed(1)}</b>${td > 0 ? ` · throttle <b class="r">−${td.toFixed(1)}</b>` : ''} = <b class="${net >= 0 ? 'g' : 'r'}">${net >= 0 ? '+' : ''}${net.toFixed(1)}/s</b>${net < 0 && sh.en > 0 ? ` · empty in <b class="r">${Math.ceil(sh.en / -net)}s</b>` : ''}`;
@@ -1080,7 +1083,8 @@ function engPanel(s) {
   $('thrbar').style.width = (thr * 100) + '%';
   $('thrmark').style.left = (sh.thr * 100) + '%';
   const ti = $('thrinfo'); if (ti) { const hi = thr > 0.405; ti.className = 'thrinfo ' + (hi ? 'hot' : 'cool'); ti.innerHTML = hi ? `⚡ Throttle above 40% drains reroute power: <b>−${td.toFixed(1)}/s</b> now (max 2/s at full throttle)` : '✓ Throttle at 40% or below: no power drain'; }
-  $('thrt').innerHTML = `Throttle set ${round(thr * 100)}% · engines at <b class="${abs(sh.thr - thr) > 0.03 ? 'y' : 'g'}">${round(sh.thr * 100)}%</b>${abs(sh.thr - thr) > 0.03 ? ' (spooling…)' : ''} · speed ${sh.spd}${lock ? ' · <span class="r">power depleted: 25% thrust</span>' : ''}${dn ? ' · <span class="r">ENGINES DOWN: stalling</span>' : ''}${sh.dn[PILOT] ? ' · <span class="r">cockpit down: no steering</span>' : ''}`;
+  const tp = $('thrpct'), ts = $('thrspd'); if (tp) tp.textContent = round(thr * 100) + '%'; if (ts) ts.textContent = sh.spd;
+  $('thrt').innerHTML = `Set ${round(thr * 100)}% · engines at <b class="${abs(sh.thr - thr) > 0.03 ? 'y' : 'g'}">${round(sh.thr * 100)}%</b>${abs(sh.thr - thr) > 0.03 ? ' (spooling…)' : ''}${lock ? ' · <span class="r">power depleted: 25% thrust</span>' : ''}${dn ? ' · <span class="r">ENGINES DOWN: stalling</span>' : ''}${sh.dn[PILOT] ? ' · <span class="r">cockpit down: no steering</span>' : ''}`;
 }
 function launch() {
   if (joined) return; joined = true; audioInit(); localStorage.setItem('tss_name', $('name').value.trim());
@@ -1108,20 +1112,21 @@ function frame(now) {
   for (const [id, b] of bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; if (b.life <= 0) bolts.delete(id); }
   for (let i = floaters.length - 1; i >= 0; i--) { const f = floaters[i]; f.t -= dt; f.y -= 40 * dt; if (f.t <= 0) floaters.splice(i, 1); }
   if (bannerT > 0) { bannerT -= dt; const bn = $('banner'); bn.style.opacity = min(1, bannerT * 2); bn.style.visibility = ''; } else if (bannerT > -9) { bannerT = -9; const bn = $('banner'); bn.style.opacity = 0; bn.style.visibility = 'hidden'; for (let i = 0; i < 12; i++) bn.classList.remove('v14in' + i); }   // v18: the entrance animation can no longer pin the banner on screen
-  // v16: on the star-map screen the world behind the panel is only scenery: repaint it (and the galaxy map) at ~30 fps
-  if (mapOpen()) { if (now - lastDrawT < 31) { mgFrame(dt); return; } galDraw(); }
+  // v19: when the Star Map is open it covers the viewport — only draw the Star Map (no wasted full-screen combat canvas behind it)
+  if (mapOpen()) { galDraw(); return; }
   lastDrawT = now; draw(min(0.05, (now - lastDrawW) / 1000), now / 1000); lastDrawW = now; mgFrame(dt);
 }
 let lastDrawT = 0, lastDrawW = performance.now(); const mapEl = $('map'); function mapOpen() { return !mapEl.classList.contains('hide'); }
 requestAnimationFrame(frame);
 function draw(dt, T) {
-  cx.setTransform(DPX, 0, 0, DPY, 0, 0); cx.fillStyle = '#04050c'; cx.fillRect(0, 0, W, H);
+  cx.setTransform(DPX, 0, 0, DPY, 0, 0);
   const o = cur; if (o) { camX = lerp(camX, o.x + o.sh.vx * 0.25, min(1, dt * 6)); camY = lerp(camY, o.y + o.sh.vy * 0.25, min(1, dt * 6)); }
   shake *= 0.88; const sx = (random() - .5) * shake, sy = (random() - .5) * shake;
-  // background
-  cx.globalAlpha = 0.9; const nx = -(camX * 0.08) % 512, ny = -(camY * 0.08) % 512; for (let x = nx - 512; x < W; x += 512) for (let y = ny - 512; y < H; y += 512) cx.drawImage(neb, x, y); cx.globalAlpha = 1;
+  // background (v19: opaque pre-baked nebula tiles + pre-scaled planet sprite = zero full-screen alpha-blend)
+  const nx = -((camX * 0.08) % 512 + 512) % 512, ny = -((camY * 0.08) % 512 + 512) % 512;
+  for (let x = nx; x < W; x += 512) for (let y = ny; y < H; y += 512) cx.drawImage(neb, x, y);
   if (o && o.s.mi && o.s.mi.planet) bgPlanet = o.s.mi.planet; else if (o && o.s.opts) bgPlanet = o.s.opts[0].planet;
-  if (bgPlanet) { const sz = min(W, H) * 0.8, pc = planetCanvas(bgPlanet, 512); cx.globalAlpha = 0.6; cx.drawImage(pc, W * 0.8 - camX * 0.02 % 300 - sz / 2, H * 0.22 - camY * 0.02 % 200 - sz / 2, sz, sz); cx.globalAlpha = 1; }
+  if (bgPlanet) { const sz = min(W, H) * 0.8, pc = bgPlanetSpr(bgPlanet, sz); cx.drawImage(pc, (W * 0.8 - (camX * 0.02 % 300) - pc.width / 2) | 0, (H * 0.22 - (camY * 0.02 % 200) - pc.height / 2) | 0); }
   drawStars();
   if (!o) return;
   cx.save(); cx.translate(W / 2 + sx, H / 2 + sy); cx.scale(Z, Z); cx.translate(-camX, -camY);
@@ -1358,7 +1363,7 @@ function drawPlayerShots(o) {
 }
 function hudBar(x, y, w, h, f, col, bg) {
   f = clamp(f, 0, 1); cx.fillStyle = bg; cx.fillRect(x, y, w, h); cx.fillStyle = col; cx.fillRect(x, y, w * f, h);
-  const g = cx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,.5)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)'); cx.fillStyle = g; cx.fillRect(x, y, w * f, h);
+  cx.fillStyle = 'rgba(255,255,255,.28)'; cx.fillRect(x, y, w * f, h * 0.42); cx.fillStyle = 'rgba(0,0,0,.28)'; cx.fillRect(x, y + h * 0.65, w * f, h * 0.35);
   cx.fillStyle = 'rgba(0,0,0,.4)'; for (let i = 1; i < 10; i++) cx.fillRect(x + w * i / 10, y, 1, h); cx.strokeStyle = 'rgba(160,210,240,.5)'; cx.lineWidth = 1; cx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 function drawHUD(o, T) {
@@ -1372,7 +1377,7 @@ function drawHUD(o, T) {
   v7Hud(o, T); v8Hud(o, T); v13Hud(o, T);
   const bw = min(250, W * 0.34), bx = 12, by = H - (isTouch ? 238 : 106);
   cx.textAlign = 'left'; cx.font = 'bold 11px monospace';
-  { const g_ = cx.createLinearGradient(0, by - 22, 0, by + 86); g_.addColorStop(0, 'rgba(14,26,44,.62)'); g_.addColorStop(1, 'rgba(4,8,16,.5)'); cx.fillStyle = g_; const ph_ = me.role === SHIELD ? 142 : 128; cx.fillRect(bx - 8, by - 24, bw + 16, ph_); cx.strokeStyle = 'rgba(110,170,230,.45)'; cx.lineWidth = 1; cx.strokeRect(bx - 7.5, by - 23.5, bw + 15, ph_ - 1); cx.fillStyle = 'rgba(110,170,230,.8)'; for (const [qx, qy] of [[bx - 8, by - 22], [bx + bw + 8, by - 22], [bx - 8, by + 88], [bx + bw + 8, by + 88]]) cx.fillRect(qx - 2, qy - 2, 4, 4); }
+  { cx.fillStyle = 'rgba(8,16,28,.6)'; const ph_ = me.role === SHIELD ? 142 : 128; cx.fillRect(bx - 8, by - 24, bw + 16, ph_); cx.strokeStyle = 'rgba(110,170,230,.45)'; cx.lineWidth = 1; cx.strokeRect(bx - 7.5, by - 23.5, bw + 15, ph_ - 1); cx.fillStyle = 'rgba(110,170,230,.8)'; for (const [qx, qy] of [[bx - 8, by - 22], [bx + bw + 8, by - 22], [bx - 8, by + 88], [bx + bw + 8, by + 88]]) cx.fillRect(qx - 2, qy - 2, 4, 4); }
   hudPortrait(bx, by, bw, W, H, sh);
   { const hf_ = sh.h / sh.hm, crit_ = hf_ <= 0.1 && !sh.dead, fl_ = crit_ && (T * 5 | 0) % 2; cx.font = 'bold 14px monospace'; cx.fillStyle = crit_ ? (fl_ ? '#fff' : '#f44') : hf_ < 0.5 ? '#fc8' : '#cde'; cx.fillText(`HULL ${sh.h.toFixed(1)}/${sh.hm}${crit_ ? '  ⚠ CRITICAL' : ''}`, bx, by - 5);
     hudBar(bx, by, bw, 18, hf_, crit_ ? (fl_ ? '#ff8a8a' : '#f22') : hf_ < 0.35 ? '#f44' : hf_ < 0.5 ? '#fb4' : '#8ff', 'rgba(0,30,40,.75)'); cx.fillStyle = 'rgba(255,255,255,.55)'; cx.fillRect(bx + bw * 0.5 - 0.5, by - 2, 1, 22); cx.fillStyle = 'rgba(255,90,90,.8)'; cx.fillRect(bx + bw * 0.1 - 0.5, by - 2, 1, 22); cx.font = 'bold 11px monospace'; }
@@ -1538,14 +1543,14 @@ function hudPortrait(bx, by, bw, W, H, sh) {
   let x = bx - 8, y = pTop - ps - 8; if (y < topFree) { x = bx + bw + 16; y = pTop + 128 - ps; }   // no vertical room: dock beside the panel instead
   const crit = sh.h / sh.hm <= 0.1 && !sh.dead, hurt = sh.st > 0, col = crit ? ((performance.now() / 200 | 0) % 2 ? '#ff5a5a' : '#ffb0b0') : hurt ? '#7fd0ff' : c.col;
   cx.save(); cx.fillStyle = 'rgba(8,16,30,.72)'; cx.fillRect(x, y, ps + tw, ps + 4); cx.strokeStyle = 'rgba(110,170,230,.45)'; cx.lineWidth = 1; cx.strokeRect(x + .5, y + .5, ps + tw - 1, ps + 3);
-  cx.shadowColor = col; cx.shadowBlur = crit ? 14 : 8; cx.fillStyle = col; cx.fillRect(x + 1, y + 1, ps + 4, ps + 2); cx.shadowBlur = 0; cx.drawImage(im, x + 3, y + 3, ps, ps);
+  cx.fillStyle = col; cx.globalAlpha = crit ? 0.45 : 0.28; cx.fillRect(x - 2, y - 2, ps + 10, ps + 8); cx.globalAlpha = 1; cx.fillRect(x + 1, y + 1, ps + 4, ps + 2); cx.drawImage(im, x + 3, y + 3, ps, ps);
   cx.fillStyle = 'rgba(4,8,16,.82)'; cx.fillRect(x + 3, y + 3 + ps - 15, ps, 15); cx.textAlign = 'center'; cx.font = 'bold 11px monospace'; cx.fillStyle = '#fff'; cx.fillText(c.name.split(' ')[0].toUpperCase(), x + 3 + ps / 2, y + 3 + ps - 4);
   cx.textAlign = 'left'; cx.fillStyle = col; cx.font = 'bold 13px monospace'; cx.fillText(c.name, x + ps + 12, y + 20); cx.fillStyle = '#9ab'; cx.font = '11px monospace'; cx.fillText(c.role, x + ps + 12, y + 36); cx.fillText(c.animal + ' · ' + (c.sex === 'F' ? '♀' : '♂'), x + ps + 12, y + 50);
   cx.restore();
 }
 // ----- drawing: stun arcs, commander names, ion bolts, boss bar -----
 function stunArcs(x, y, r) {
-  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(120,190,255,.9)'; cx.lineWidth = 2 / Z; cx.shadowColor = '#4af'; cx.shadowBlur = 12;
+  cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(80,170,255,.32)'; cx.lineWidth = 6 / Z; cx.beginPath(); cx.arc(x, y, R, a0, a1); cx.stroke(); cx.strokeStyle = 'rgba(140,210,255,.92)'; cx.lineWidth = 2 / Z;
   for (let k = 0; k < 5; k++) { const a0 = random() * TAU, a1 = a0 + 0.5 + random() * 0.7; cx.beginPath(); let px = x + cos(a0) * r, py = y + sin(a0) * r; cx.moveTo(px, py);
     for (let q = 1; q <= 5; q++) { const aa = a0 + (a1 - a0) * q / 5, rr = r * (0.92 + random() * 0.22); cx.lineTo(x + cos(aa) * rr, y + sin(aa) * rr); } cx.stroke(); }
   cx.globalAlpha = 0.18 + 0.1 * sin(performance.now() / 70); cx.fillStyle = '#4af'; cx.beginPath(); cx.arc(x, y, r, 0, TAU); cx.fill(); cx.restore();
@@ -1986,10 +1991,10 @@ function v13Hud(o, T) {
 }
 function v13Frame(dt) { ionFlash = max(0, ionFlash - dt * 1.5); sunFlash = max(0, sunFlash - dt * 0.9); for (let i = hyperFx.length - 1; i >= 0; i--) { hyperFx[i].t -= dt; if (hyperFx[i].t <= 0) hyperFx.splice(i, 1); } }
 // ----- v18: one-time callouts (per session) that explain what is happening to the ship + pearl-shield reminders -----
-const CO = { seen: {}, last: {}, n: {} };
+const CO = { seen: {}, last: {}, n: {}, q: [], encT: 0 };
 function callout(key, force) {
   const C = ST.CALLOUTS && ST.CALLOUTS[key]; if (!C) return false; const now = performance.now(); CO.n[key] = (CO.n[key] || 0) + 1;
-  if (!CO.seen[key]) { CO.seen[key] = now; CO.last[key] = now; commShow(C[0], C[1], 'HEADS UP', 'co_' + key); feedAdd('ℹ ' + C[1], 'w'); return true; }
+  if (!CO.seen[key]) { if (!force && dlg.on) { if (!CO.q.includes(key)) CO.q.push(key); return false; } CO.seen[key] = now; CO.last[key] = now; commShow(C[0], C[1], 'ENEMY INTEL', 'co_' + key); feedAdd('ℹ ' + C[1], 'w'); return true; }
   const tt = ST.CALLOUT_TOAST && ST.CALLOUT_TOAST[key]; if (tt && now - CO.last[key] > 40000) { CO.last[key] = now; toast('💠 ' + tt, '#e8f6ff'); return true; } return false;
 }
 // ----- v18: character barks (class events, with humour) + story-progress lines at mission start; every line is voiced -----
@@ -2012,6 +2017,35 @@ function v18BarkFrame(s) {
   const sh = s.sh; if (!sh || s.ph !== 'mission') return;
   if (sh.rl && sh.rl[1] !== BK.rollN) { BK.rollN = sh.rl[1]; bark('skids', 'roll'); }
   if (sh.eu >= 40 && !BK.full) { BK.full = 1; bark('mort', 'full'); } else if (sh.eu < 30) BK.full = 0;
+  v19EncounterCheck(s);
+}
+// v19: first-encounter crew callouts for every special enemy type
+const V19_ENC_MAP = {
+  3: 'bomber', 5: 'mine', 6: 'capship', 7: 'capship', 8: 'dreadnought', 9: 'station',
+  11: 'warden', 12: 'lancer', 14: 'capship', 15: 'capship', 16: 'carrier', 17: 'dreadnought',
+  18: 'kamikaze', 19: 'overlord', 20: 'station', 21: 'station', 22: 'station', 23: 'station',
+  24: 'pearl', 25: 'pearl', 26: 'kamikaze', 27: 'kamikaze', 28: 'kamikaze', 29: 'kemp', 30: 'kcluster',
+  31: 'megaship', 32: 'potato', 33: 'tongue', 34: 'hive', 35: 'megaship',
+  36: 'empress', 37: 'superweapon', 38: 'superweapon', 39: 'cube', 40: 'cube', 41: 'cube'
+};
+function v19EncounterCheck(s) {
+  const now = performance.now();
+  if (CO.q.length && !dlg.on && commT <= 0.5) {
+    while (CO.q.length) { const k = CO.q.shift(); if (!CO.seen[k]) { callout(k, 1); return; } }
+  }
+  if (now - CO.encT < 450 || !s.e || !s.e.length) return;
+  CO.encT = now;
+  const sh = s.sh;
+  for (let i = 0; i < s.e.length; i++) {
+    const e = s.e[i], key = V19_ENC_MAP[e[1]];
+    if (!key || CO.seen[key] || CO.q.includes(key)) continue;
+    // Trigger as soon as the special enemy is within sensor/view range (1800px) or anywhere for bosses/stations
+    const dx = e[2] - sh.x, dy = e[3] - sh.y;
+    if (dx * dx + dy * dy < 1800 * 1800 || e[1] === 19 || e[1] >= 31) {
+      callout(key);
+      break;
+    }
+  }
 }
 function v18BarkEvent(k, e) {
   if (BK.ph !== 'mission') return;
@@ -2458,7 +2492,7 @@ const KIND_COL = { haven: '#7dffa0', planet: '#8fc4ff', station: '#c8d4e0', conv
 const CTL_COL = { k: '#ff4a4a', r: '#4ae8ff', n: '#a0a6b8', b: '#e050ff', '?': '#1a1c28' }, CTL_N = { k: 'Kingdom-controlled', r: 'Resistance-controlled', n: 'Neutral territory', b: 'Bug dominion', '?': 'Unexplored' };
 const GV = { mode: 'sys', sec: 0, at: -1, g: null, hit: [], hitS: [], hov: null, warp: null, pend: null, s: 1 };
 const GALS = { st: null, key: '', last: 0 };
-const LVL = ['sys', 'sec', 'gal'], LVL_N = { sys: '☀ System', sec: '✦ Sector', gal: '🌌 Galaxy' };
+const LVL = ['sys', 'sec'], LVL_N = { sys: '☀ System', sec: '✦ Sector' };
 function galSize() {
   const c = GAL.cv, cw = GAL.cw || c.clientWidth || 1000, d = min(devicePixelRatio || 1, RS_CAP[QUAL.lv] || 1, 1.5), bw = max(200, round(cw * d)), bh = round(bw * 620 / 1000);
   if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; GALS.key = ''; } return [bw / 1000, bh / 620];
@@ -2471,7 +2505,8 @@ function galSetup() {
   bar.innerHTML = `<button id="galz" style="${bs}">⊖ Zoom out [Z]</button>` + LVL.map(m => `<button data-lv="${m}" style="${bs}">${LVL_N[m]}</button>`).join('') + `<button id="galx" style="${bs}">⊕ Zoom in [X]</button>`;
   const wrap = document.createElement('div'); wrap.id = 'galwrap'; wrap.style.cssText = 'position:relative;width:100%;max-width:1000px;margin:6px auto 0;border:1px solid #5a3a20;border-radius:10px;overflow:hidden;background:#04030a';
   wrap.appendChild(c);
-  const sub = $('mapsub'); sub.parentNode.insertBefore(bar, sub.nextSibling); bar.parentNode.insertBefore(wrap, bar.nextSibling); wrap.parentNode.insertBefore(tip, wrap.nextSibling); GAL.cv = c; if (window.ResizeObserver) new ResizeObserver(() => { GAL.cw = c.clientWidth; }).observe(c);   // no layout reads in the draw loop
+  const vbar = document.createElement('div'); vbar.id = 'galvote'; vbar.style.cssText = 'max-width:1000px;margin:5px auto 0;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:bold;text-align:center;background:rgba(16,24,44,.9);border:1px solid #48a;color:#cfe';
+  const sub = $('mapsub'); sub.parentNode.insertBefore(bar, sub.nextSibling); bar.parentNode.insertBefore(vbar, bar.nextSibling); vbar.parentNode.insertBefore(wrap, vbar.nextSibling); wrap.parentNode.insertBefore(tip, wrap.nextSibling); GAL.cv = c; if (window.ResizeObserver) new ResizeObserver(() => { GAL.cw = c.clientWidth; }).observe(c);   // no layout reads in the draw loop
   $('galz').onclick = () => { galStep(1); SFX.ui(); }; $('galx').onclick = () => { galStep(-1); SFX.ui(); };
   bar.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { galLevel(b.dataset.lv, true); SFX.ui(); });
   const pos = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * 1000 / r.width, (ev.clientY - r.top) * 620 / r.height]; };
@@ -2488,9 +2523,9 @@ function galSetup() {
   galBar();
 }
 function galBar() { const b = $('galbar'); if (!b) return; b.querySelectorAll('[data-lv]').forEach(x => { const on = x.dataset.lv === GV.mode; x.style.background = on ? '#fa4' : '#1a1208'; x.style.color = on ? '#1a1208' : '#ffe9a0'; }); }
-function galLevel(m, user) { const g = GAL.gx; if (m === 'sec' && g && (user || GV.sec == null)) { if (user && GV.mode !== 'gal') GV.sec = g.sec0; if (GV.sec == null) GV.sec = g.sec0; } if (m === 'sys' && g) GV.sec = g.sec0; GV.mode = m; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
-function galStep(d) { const i = clamp(LVL.indexOf(GV.mode) + d, 0, 2); if (LVL[i] === 'sec' && GAL.gx && d < 0 && GV.mode === 'gal') { /* keep the sector we came from */ } else if (LVL[i] === 'sec' && GAL.gx) GV.sec = GAL.gx.sec0; GV.mode = LVL[i]; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
-function galZoom(m) { galLevel(m === 'all' ? 'gal' : m === 'near' ? 'sys' : m, true); }
+function galLevel(m, user) { if (m === 'gal' || !LVL.includes(m)) m = 'sec'; const g = GAL.gx; if (g) GV.sec = g.sec0; GV.mode = m; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
+function galStep(d) { const i = clamp(LVL.indexOf(GV.mode) + d, 0, LVL.length - 1); if (GAL.gx) GV.sec = GAL.gx.sec0; GV.mode = LVL[i]; GV.hov = null; GALS.key = ''; GALS.last = 0; galBar(); galTip(); }
+function galZoom(m) { galLevel(m === 'all' || m === 'gal' ? 'sec' : m === 'near' ? 'sys' : m, true); }
 function galVote(op) { if (!op) return; if (op.type === 'fleet' && op.suicide && !op.allied) return v13Suicide(op.id); send({ t: 'vote', id: op.id }); SFX.ui(); }
 function galAct(t) {
   const g = GAL.gx; if (!t || !g) return;
@@ -2506,7 +2541,7 @@ function opLine(op) { const M = MTYPES[op.type] || { n: op.type }; return op.tit
 function galTip() {
   const g = GAL.gx, s = lastSnap, el = $('galtip'); if (!g || !el) return; const t = GV.hov;
   const ctrl = `<b>${esc9(g.gn)}</b> · the Resistance vs ${esc9(g.foe)}${g.ds ? ' · <span style="color:#f66">' + g.ds + ' worlds destroyed</span>' : ''}`;
-  if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet, belt, station or convoy is a mission (its info box is at the side, joined by a dotted line). Click the planet or its box to vote. Jump gates at the edge lead to the next systems. Click one to vote.' : GV.mode === 'sec' ? 'Star systems and deep-space sites of this sector, joined by jump lines. Click a marked one to vote, your own to open its system map.' : 'The whole galaxy turns slowly. Sectors are tinted by who controls them (as far as you know). Click a sector to open it.') + ' · Z zoom out · X zoom in</span>'; return; }
+  if (!t) { el.innerHTML = ctrl + '<br><span style="opacity:.8">' + (GV.mode === 'sys' ? 'Each marked planet is a mission (its info box is at the side, linked to the planet). Click a planet or its box to vote. Jump gates at the edge lead to neighboring systems.' : 'Star systems in this sector, joined by jump lines. Click a marked system to vote to jump there, or click your current system to open its planets.') + ' · Z Sector · X System</span>'; return; }
   if (t.op) { const op = t.op, M = MTYPES[op.type] || { n: op.type, d: '' }, v = (s.votes && s.votes[op.id]) || 0;
     el.innerHTML = `<b class="y">${esc9(opLine(op))}</b> · ${op.kind === 'main' ? '★ MAIN' : '◇ SIDE'} · <span class="d${op.diff}">${DIFFS[op.diff].n}</span> · Lv ${op.level} · ${esc9(M.n)}${op.hard ? ' · <b style="color:#f66">HEAVILY DEFENDED</b>' : ''}<br><span class="small">${M.d || ''}${op.mod && op.mod !== 'none' ? ' · ' + (MODL[op.mod] || '☄ ' + op.mod) : ''} · ${op.level > EFIRE_WEAK_LV ? '⚠ enemy fire: FULL strength' : 'enemy fire: -' + round((1 - EFIRE_WEAK) * 100) + '%'} · Reward ×${DIFFS[op.diff].m}</span>${v13Card(op)}<br>${s.my === op.id ? '<b style="color:#ffd24a">✓ your vote</b>' : '<b>click to vote</b>'}${v ? ' · ' + v + ' vote' + (v > 1 ? 's' : '') : ''}`; return; }
   if (t.k === 'sector') { const sc = g.sec[t.id]; el.innerHTML = `<b style="color:${CTL_COL[sc[4]]}">${esc9(sc[1])}</b> · ${CTL_N[sc[4]]}${t.id === g.sec0 ? ' · <b style="color:#7ff">YOU ARE HERE</b>' : ''}${sc[6] ? '<br><b style="color:#5ffff0">▣ Tessarine Lattice space</b><span class="small"> · heavy cube-ship presence: rockets, missiles and bombs deflect, use lasers and ion</span>' : ''}<br><span class="small">click to open the sector map</span>`; return; }
@@ -2571,7 +2606,7 @@ const PNL = new Map();
 function panelSpr(op, jump) {
   const s = lastSnap || {}, v = (s.votes && s.votes[op.id]) || 0, mine = s.my === op.id, d = spD(), k = op.id + '|' + v + '|' + (mine ? 1 : 0) + '|' + (jump || '') + d; let c = PNL.get(k); if (c) return c;
   const Wd = 214, Hd = v ? 60 : 50; c = document.createElement('canvas'); c.width = Wd * d; c.height = Hd * d; c.w = Wd; c.h = Hd; const g = c.getContext('2d'); g.scale(d, d);
-  g.fillStyle = 'rgba(8,10,22,.84)'; g.strokeStyle = mine ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : op.hard ? '#ff5a4a' : '#5ad'; g.lineWidth = mine ? 2 : 1; g.beginPath(); g.roundRect ? g.roundRect(1, 1, Wd - 2, Hd - 2, 6) : g.rect(1, 1, Wd - 2, Hd - 2); g.fill(); g.stroke();
+  g.fillStyle = mine ? 'rgba(42,32,8,.94)' : 'rgba(8,10,22,.88)'; g.strokeStyle = mine ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : op.hard ? '#ff5a4a' : '#5ad'; g.lineWidth = mine ? 2.8 : 1.2; g.beginPath(); g.roundRect ? g.roundRect(1, 1, Wd - 2, Hd - 2, 6) : g.rect(1, 1, Wd - 2, Hd - 2); g.fill(); g.stroke();
   const M = MTYPES[op.type] || { n: op.type }, cut = (t, n) => t.length > n ? t.slice(0, n - 1) + '…' : t;
   g.textAlign = 'left'; g.font = 'bold 10px monospace'; g.fillStyle = op.kind === 'main' ? '#ffe9a0' : '#9fd8ff'; g.fillText((jump === 2 ? '⟫⟫ HYPERJUMP · ' : jump ? '⟫ JUMP · ' : '◉ HERE · ') + (op.kind === 'main' ? '★ MAIN · ' : '') + 'Lv ' + op.level, 7, 13);
   g.fillStyle = ['#8f8', '#fd6', '#f96', '#f55'][op.diff] || '#fff'; g.textAlign = 'right'; g.fillText(DIFFS[op.diff].n, Wd - 7, 13); g.textAlign = 'left';
@@ -2592,7 +2627,7 @@ function sysStatic(x, g, s) {
   for (const q of y.pl) if (q[0] === 'belt') for (let i = 0; i < 260; i++) { const a = R() * TAU, rr = q[4] * G.k * (0.94 + R() * 0.12); x.fillStyle = R() < 0.3 ? '#a89880' : '#6a6058'; const z = 0.8 + R() * 1.6; x.fillRect(G.cx + cos(a) * rr, G.cy + sin(a) * rr * G.sq, z, z); }
   if (y.dead) { x.drawImage(glow('#5a3a6a', 60), G.cx - 60, G.cy - 60); x.fillStyle = '#000'; x.beginPath(); x.arc(G.cx, G.cy, 16, 0, TAU); x.fill(); x.strokeStyle = '#a070ff'; x.lineWidth = 2; x.beginPath(); x.arc(G.cx, G.cy, 18, 0, TAU); x.stroke(); }
   else { const S = D.V17.SUNS[y.sun], rS = round(S.r * clamp(G.k * 1.4, 0.7, 1.4)), sp = sunSpr(y.sun, rS); if (y.sun2) { x.globalAlpha = 0.6; x.drawImage(glow(S.c, rS * 2.4), G.cx - rS * 2.4, G.cy - rS * 2.4); x.globalAlpha = 1; } else x.drawImage(sp, G.cx - sp.width / 2, G.cy - sp.height / 2); }
-  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${GAL.here ? GAL.here[1] : ''} system`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} of ${y.p.length} planet${y.p.length === 1 ? '' : 's'} left${y.dead ? ' · ☠ the sun was crushed' : ''} · sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : '?'}`);
+  galHead(x, `${g.g === 2 ? 'SECTOR II · ' : ''}${GAL.here ? GAL.here[1] : ''} System`, `${D.V17.SUNS[y.sun].n}${y.sun2 ? ' + ' + D.V17.SUNS[y.sun2].n : ''} · ${y.p.filter(p => p[11] === 'ok').length} of ${y.p.length} planet${y.p.length === 1 ? '' : 's'} · Sector: ${g.sec[g.sec0] ? g.sec[g.sec0][1] : g.gn}`);
   galArc(x, g);
 }
 // ---- v18b: fixed, well-spread system layout (planets, places, gates, mission info boxes) ----
@@ -2688,9 +2723,24 @@ function sysDraw(x, g, s, T) {
     if (P.convoy) { x.fillStyle = '#ffd890'; for (let k = 0; k < 3; k++) x.fillRect(px - 9 + k * 7, py - 1.5, 5, 3); }
     else if (q[0] === 'station') { x.strokeStyle = '#c8d4e0'; x.lineWidth = 1.5; x.strokeRect(px - 4, py - 4, 8, 8); x.beginPath(); x.moveTo(px - 8, py); x.lineTo(px + 8, py); x.stroke(); }
     const op = P.op;
-    if (q[3] === 'free') { x.strokeStyle = 'rgba(95,240,255,.6)'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, 9, 0, TAU); x.stroke(); }
-    const hr = P.pi != null && q[0] !== 'station' ? max(28, LY.pl[P.pi].r + 12) : 28;
-    if (op) { const pul = 1 + 0.15 * sin(T * 4 + i), mine = s.my === op.id; x.strokeStyle = mine ? '#ffd24a' : '#fff'; x.lineWidth = mine ? 3 : 1.8; x.setLineDash([4, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(px, py, max(15, hr * 0.62) * pul, 0, TAU); x.stroke(); x.setLineDash([]); }
+    const isPl = P.pi != null && q[0] !== 'station', pr = isPl ? LY.pl[P.pi].r : 12;
+    if (q[3] === 'free') { x.strokeStyle = 'rgba(95,240,255,.65)'; x.lineWidth = 1.4; x.beginPath(); x.arc(px, py, pr + 4, 0, TAU); x.stroke(); }
+    const hr = isPl ? max(28, pr + 14) : 28;
+    if (op) {
+      const pul = 1 + 0.08 * sin(T * 4 + i), mine = s.my === op.id, hot = GV.hov && GV.hov.op === op;
+      const ringR = (isPl ? pr + 9 : 18) * pul;
+      if (mine || hot) { x.save(); x.strokeStyle = mine ? 'rgba(255,210,74,.45)' : 'rgba(255,255,255,.35)'; x.lineWidth = 6; x.beginPath(); x.arc(px, py, ringR + 2, 0, TAU); x.stroke(); x.restore(); }
+      x.strokeStyle = mine ? '#ffd24a' : op.kind === 'main' ? '#ffe9a0' : '#7ef'; x.lineWidth = mine ? 3 : 2; x.setLineDash(mine ? [] : [5, 3]); x.lineDashOffset = T * 10; x.beginPath(); x.arc(px, py, ringR, 0, TAU); x.stroke(); x.setLineDash([]);
+      const by = py - pr - 16, v = (s.votes && s.votes[op.id]) || 0;
+      const badge = mine ? '✓ VOTE' : op.kind === 'main' ? '★ MAIN' : '◆ MISSION';
+      x.font = 'bold 9px monospace'; x.textAlign = 'center';
+      const bw = x.measureText(badge + (v ? ' (' + v + ')' : '')).width + 10;
+      x.fillStyle = mine ? '#ffd24a' : op.kind === 'main' ? 'rgba(42,32,8,.92)' : 'rgba(10,22,42,.9)';
+      x.strokeStyle = mine ? '#fff' : op.kind === 'main' ? '#ffd24a' : '#7ef'; x.lineWidth = 1.2;
+      x.beginPath(); x.roundRect ? x.roundRect(px - bw / 2, by - 7, bw, 14, 4) : x.rect(px - bw / 2, by - 7, bw, 14); x.fill(); x.stroke();
+      x.fillStyle = mine ? '#120e02' : op.kind === 'main' ? '#ffe9a0' : '#dff8ff';
+      x.fillText(badge + (v ? ' (' + v + ')' : ''), px, by + 3);
+    }
     hit.push({ k: 'place', key: 'p' + i, id: op ? op.id : 'p' + i, op, x: px, y: py, r: hr, css: 1 });
     if (q[0] === 'station' && P.pi != null) { const h = hit[hit.length - 1]; if (inPlanet(h, P.pi)) h.weak = 1; }
     if (P.pi != null && q[0] === 'station') {   // v18b: clicking the host planet also picks its station's mission when the planet itself has none
@@ -2706,7 +2756,9 @@ function sysDraw(x, g, s, T) {
   const hv = GV.hov;
   for (const q of LY.pans) { const c = panelSpr(q.op, q.j), w = c.w, h = c.h, mine = s.my === q.op.id, hot = hv && hv.op === q.op;
     const ex = q.sd ? q.bx : q.bx + w, ey = q.by + h / 2;
-    x.strokeStyle = hot || mine ? 'rgba(255,220,120,.85)' : 'rgba(150,190,230,.45)'; x.lineWidth = hot ? 1.6 : 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(ex, ey); x.lineTo(q.tx, q.ty); x.stroke(); x.setLineDash([]);
+    const dxL = q.tx - ex, dyL = q.ty - ey, dL = hypot(dxL, dyL) || 1, tgtP = q.j === 0 && LY.places[q.i] && LY.places[q.i].pi != null ? LY.pl[LY.places[q.i].pi].r + 11 : 18;
+    const lx2 = q.tx - (dxL / dL) * min(tgtP, dL * 0.8), ly2 = q.ty - (dyL / dL) * min(tgtP, dL * 0.8);
+    x.strokeStyle = mine ? '#ffd24a' : hot ? '#fff' : 'rgba(150,190,230,.5)'; x.lineWidth = mine ? 2.5 : hot ? 2 : 1.1; x.setLineDash(mine ? [] : [4, 4]); x.beginPath(); x.moveTo(ex, ey); x.lineTo(lx2, ly2); x.stroke(); x.setLineDash([]);
     x.drawImage(c, q.bx, q.by, w, h);
     if (hot && !mine) { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(q.bx - 1, q.by - 1, w + 2, h + 2); }
     hit.push({ k: 'panel', key: 'c' + q.op.id, id: q.op.id, op: q.op, x: q.bx + w / 2, y: q.by + h / 2, r: h * 0.75, box: [q.bx - 2, q.by - 2, w + 4, h + 4] }); }
@@ -2736,7 +2788,7 @@ function secStatic(x, g, s, F) {
     if (fl & 2) { x.strokeStyle = '#e050ff'; x.setLineDash([2, 3]); x.beginPath(); x.arc(px, py, 25, 0, TAU); x.stroke(); x.setLineDash([]); }
     x.fillStyle = dead ? '#777' : '#e8e0d0'; x.font = (kind === 'source' || kind === 'secret' ? 'bold ' : '') + '10px monospace'; x.textAlign = 'center'; x.fillText((dead ? '✖ ' : '') + name + (vis === 1 ? ' ·last seen' : ''), px, py + 36);
     x.globalAlpha = 1; }
-  galHead(x, `${g.g === 2 ? 'GALAXY II · ' : ''}${sc[1] === '?' ? 'Uncharted sector' : sc[1]} sector`, `${CTL_N[sc[4]]} · ${F.ns.filter(n => n[12]).length} star systems, ${F.ns.filter(n => !n[12] && n[2] !== 'unk').length} deep-space sites, ${F.ns.filter(n => n[2] === 'unk').length} uncharted`);
+  galHead(x, `${g.g === 2 ? 'SECTOR II · ' : ''}${sc[1] === '?' ? 'Uncharted sector' : sc[1]}`, `${CTL_N[sc[4]]} · ${F.ns.length} star systems in sector · ${F.ns.filter(n => n[2] === 'unk').length} uncharted`);
   galArc(x, g);
 }
 function secDraw(x, g, s, T, F) {
@@ -2817,6 +2869,22 @@ function galDraw(force) {
     x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = 'bold 30px monospace'; x.fillText('DO WE GO?', cxp, cyp - 220); x.font = '13px monospace'; x.fillStyle = '#d8c8ff'; x.fillText('Peace has broken out. A gigantic wormhole has opened. The whole crew votes below.', cxp, cyp + 240);
   }
   warpDraw(x, T); x.textAlign = 'center';
+  const vb = $('galvote'); if (vb && s) {
+    const opts = optsOf(), myOp = s.my ? opts.find(o => o.id === s.my) : null;
+    const totV = Object.values(s.votes || {}).reduce((a, b) => a + b, 0);
+    const vk = (myOp ? myOp.id : '') + '|' + totV + '|' + opts.length;
+    if (vb.dataset.k !== vk) {
+      vb.dataset.k = vk;
+      if (myOp) {
+        const M = MTYPES[myOp.type] || { n: myOp.type }, v = (s.votes && s.votes[myOp.id]) || 0;
+        vb.style.borderColor = '#ffd24a'; vb.style.background = 'rgba(48,36,8,.95)'; vb.style.color = '#ffe9a0';
+        vb.innerHTML = `✓ YOUR VOTE: <span style="color:#fff">${esc9(opLine(myOp))}</span> · ${esc9(M.n)} · <span class="d${myOp.diff}">${DIFFS[myOp.diff].n}</span> · Lv ${myOp.level} · <span style="color:#ffd24a">${v} vote${v === 1 ? '' : 's'}</span>`;
+      } else {
+        vb.style.borderColor = '#48a'; vb.style.background = 'rgba(14,22,42,.92)'; vb.style.color = '#cfe';
+        vb.innerHTML = `👆 CLICK A PLANET OR MISSION BOX TO VOTE · ${opts.length} mission${opts.length === 1 ? '' : 's'} available${totV ? ` · ${totV} crew vote${totV === 1 ? '' : 's'} cast` : ''}`;
+      }
+    }
+  }
 }
 function v15Frame(dt) { for (let i = FX15.length - 1; i >= 0; i--) { FX15[i].t -= dt; if (FX15[i].t <= 0) FX15.splice(i, 1); } }
 const FX15 = [], V15DEMO = [];   // V15DEMO: test-only static enemy shots for the colour screenshot

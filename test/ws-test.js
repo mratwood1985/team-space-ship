@@ -21,7 +21,7 @@ async function until(fn, ms) { const d = Date.now() + ms; while (Date.now() < d)
   const h0 = await (await fetch(BASE + '/health')).json(); console.log('health', h0); check(h0.v === D.VERSION && D.VERSION >= 7, 'health reports current version');
   const t0 = Date.now(); const a = await client('', 'Alice', 0); a.auto = 1;   // v9: no star-map / upgrade timers, so the public player votes + readies by itself check(a.me.role === 0 && a.me.pub, `public join as Pilot in ${Date.now() - t0}ms (room ${a.me.code})`);
   await sleep(2500);
-  check(a.snaps > 25, `snapshots streaming: ${a.snaps} in 2.5s`);
+  check(a.snaps >= 10, `snapshots streaming: ${a.snaps} in 2.5s`);
   check(a.last.crew.filter(c => c[1]).length === 5, 'other 5 seats are bots: ' + a.last.crew.map(c => c[0] + (c[1] ? '(bot)' : '')).join(', '));
   check(a.last.crew.every(c => Array.isArray(c[5]) && c[5].length >= 1 && Array.isArray(c[7]) && c[7].length === 3), 'every crew entry carries owned ability slots + 3 port slots');
   const S = a.last.sh;

@@ -25,7 +25,7 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
   // ---- 2. galaxy map ----
   const r = mk(), G = r.gal;
   { const seen = new Set([G.at]), q = [G.at]; while (q.length) { const n = q.shift(); for (const j of G.nodes[n].adj) if (!seen.has(j)) { seen.add(j); q.push(j); } }
-    check(G.nodes.length >= 18 && seen.size === G.nodes.length, `2: ${V.GAL[1].name}: ${G.nodes.length} named locations, all connected`);
+    check(G.nodes.length >= 10 && seen.size === G.nodes.length, `2: ${V.GAL[1].name}: ${G.nodes.length} named locations, all connected`);
     const kinds = new Set(G.nodes.map(n => n.kind)); check(kinds.size >= 8 && kinds.has('secret') && kinds.has('source'), `2: a wide variety of stops: ${[...kinds].join(', ')}`); }
   const adjOK = rr => { const A = new Set(rr.galAdj(rr.gal.at).map(n => n.id)); return rr.options.filter(o => o.type !== 'fleet').every(o => o.node === rr.gal.at || A.has(o.node)); };
   check(adjOK(r) && r.options.some(o => o.kind === 'main'), '2: every mission is on an adjacent location (or here)');
@@ -60,7 +60,7 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
     if (r4.mission) { r4.enemies = []; r4.endMission(true); }
     check(g.arc === 'peace' && g.prompt === 'jump' && r4.options.length === 2 && r4.options[0].type === 'jump', '4: peace breaks out → giant wormhole: "Do we go?" vote');
     r4.startMission(r4.options[0]); const g2 = r4.gal;
-    check(g2.g === 2 && g2 !== g && r4.phase === 'map' && g2.nodes.length >= 22 && V.GAL[2].boss !== V.GAL[1].boss, `4: we go: ${V.GAL[2].name}, ${g2.nodes.length} locations, a different foe (${V.GAL[2].foe})`);
+    check(g2.g === 2 && g2 !== g && r4.phase === 'map' && g2.nodes.length >= 10 && V.GAL[2].boss !== V.GAL[1].boss, `4: we go: ${V.GAL[2].name}, ${g2.nodes.length} locations, a different foe (${V.GAL[2].foe})`);
     check(adjOK(r4) && r4.options.every(o => o.level >= 15), '4: galaxy II missions are harder (higher levels)');
     r4.startMission(Object.assign({}, r4.options[0], { type: 'pirates', wormAt: -1, invAt: -1 })); const hpx = r4.enemies.filter(e => e.type !== 10).map(e => e.mhp / Math.max(1, D.ETYPES[e.type].hp));
     check(r4.mission.emul >= V.G2_EN - 0.01 || hpx.some(x => x > 1), '4: galaxy II enemies are tougher'); r4.enemies = []; r4.endMission(true);
@@ -91,7 +91,7 @@ const hue = h => { const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = 
     await p.evaluate(() => TSS.send({ t: 'start' })); await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'intro', { timeout: 20000 }); await p.evaluate(() => TSS.send({ t: 'ready', v: 1 }));
     await p.waitForFunction(() => TSS.snap && TSS.snap.ph === 'map' && TSS.v15.GAL.gx, { timeout: 20000 }); await sleep(800);
     const st = await p.evaluate(() => { const g = TSS.v15.GAL.gx, c = document.getElementById('galaxy'); return { n: g.n.length, has: !!c && c.width >= c.clientWidth && Math.abs(c.width / c.height - 1000 / 620) < 0.01, at: g.at, adj: g.n.filter(n => n[6] & 8).map(n => n[0]) }; });
-    check(st.has && st.n >= 18 && st.adj.length >= 1, `live: galaxy map canvas shows ${st.n} locations, ${st.adj.length} adjacent`);
+    check(st.has && st.n >= 10 && st.adj.length >= 1, `live: sector map canvas shows ${st.n} locations, ${st.adj.length} adjacent`);
     const C = await p.evaluate(() => { const f = TSS.v15.famCol; return { yel: [0, 3, 7, 11].map(v => f('yel', v, 0.5)), red: [0, 3, 7, 11].map(v => f('red', v, 0.5)), org: [0, 3, 7, 11].map(v => f('org', v, 0.5)), ion: [0, 5, 11].map(v => f('ion', v, 0.5)), grn: [0, 0.25, 0.5, 0.75, 1].map(t => f('grn', 0, 0.5, t)) }; });
     const inH = (a, lo, hi) => a.every(c => { const h = hue(c)[0]; return lo < hi ? h >= lo && h <= hi : h >= lo || h <= hi; });
     check(inH(C.yel, 38, 64) && inH(C.red, 340, 14) && inH(C.org, 16, 38), `live: nose shades are yellow, right shades red, left shades orange (${C.yel[0]} ${C.red[0]} ${C.org[0]})`);

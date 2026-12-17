@@ -600,7 +600,7 @@ class Room {
     let toast = S.n, rec = [];
     if (S.id === 'overwatch') { const d = 6; for (const k of [GUNR, GUNL]) { this.seats[k].bf.overwatch = d; rec.push(k); } toast = 'Overwatch: gunners fire faster'; }
     else if (S.id === 'cover') { s.cover = 6; rec = [SHIELD]; toast = 'Covering Fire: shield arc and regen up'; }
-    else if (S.id === 'kick') { s.kick = 4; rec = [PILOT]; toast = 'Throttle Kick: speed burst'; }
+    else if (S.id === 'kick') { s.kick = 4; rec = [PILOT]; toast = 'Overclock Nose: pilot +75% shooting speed'; }
     else if (S.id === 'medfield') { s.medfield = 6; rec = [REPAIR]; toast = 'Med-Field: repairs run faster'; }
     else if (S.id === 'feed') { s.en = min(s.em, s.en + 40); s.feed = 5; rec = [ENG]; toast = 'Power Feed: +40 energy'; this.ev('enabs', round(s.x), round(s.y), 40); }
     else return;
@@ -635,9 +635,9 @@ class Room {
       const dx = P.ax - s.x, dy = P.ay - s.y; if (dx * dx + dy * dy > 900) s.a = wrap(s.a + clamp(wrap(atan2(dy, dx) - s.a), -turn * DT, turn * DT));
     }
     // speed: engineer only. Engines destroyed => slow stall to zero
-    if (this.can(ENG)) { const want = clamp(E.thr, 0.25, 1), rr = THR_RATE * (1 + this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'resp')); s.thr += clamp(want - s.thr, -rr * DT, rr * DT); }   // v9: engines spool slowly toward the set throttle
+    if (this.can(ENG)) { const want = clamp(E.thr, 0.01, 1), rr = THR_RATE * (1 + this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'resp')); s.thr += clamp(want - s.thr, -rr * DT, rr * DT); }   // v9: engines spool slowly toward the set throttle
     const zk = this.zoneAt(s.x, s.y), cold = zk === 'cold' ? HAZ.cold.slow : 1, bst = this.portEff(ENG, 'boost');
-    const maxSp = BASE_SPD * (1 - 0.06 * mk) * (1 + this.S(ENG, 'speed') + 0.12 * bst + this.pu(ENG, 'boost', 'speed') + 0.04 * this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'speed')) * this.pipF(0) * (this.bf(ENG, 'stim') ? 1.25 : 1) * (s.kick > 0 ? 1.5 : 1) * cold; s.maxSp = maxSp;
+    const maxSp = BASE_SPD * (1 - 0.06 * mk) * (1 + this.S(ENG, 'speed') + 0.12 * bst + this.pu(ENG, 'boost', 'speed') + 0.04 * this.portEff(ENG, 'flywheel') + this.pu(ENG, 'flywheel', 'speed')) * this.pipF(0) * (this.bf(ENG, 'stim') ? 1.25 : 1) * cold; s.maxSp = maxSp;
     if (up(ENG)) { const cap = s.lock > 0 || stn ? RR_CFG.lockThr : 1, ac = 170 * 0.6 * (1 + 0.6 * this.portEff(ENG, 'flywheel')) * (1 + RR_CFG.acc * this.rrLv(0) * this.pe() + 0.25 * bst + this.pu(ENG, 'boost', 'burn')) * (cold < 1 ? 1.6 : 1) * DT; const tgt = maxSp * min(s.thr, cap) * (s.burn > 0 && s.lock <= 0 ? 1.8 : 1); s.spd += clamp(tgt - s.spd, -ac, ac); }
     else { const tgt = maxSp * this.S(ENG, 'limp') * s.thr; s.spd = s.spd > tgt ? max(tgt, s.spd - 22 * DT) : tgt; }
     const k = min(1, 2.4 * DT);
@@ -650,7 +650,7 @@ class Room {
     if (s.y < -BYm || s.y > BYm) { s.y = clamp(s.y, -BYm, BYm); s.vy = -s.vy * 0.5; s.a = wrap(-s.a); }
     // nose laser + pilot ports
     if (this.can(PILOT) && P.f && s.nose <= 0 && !stn) {
-      const rate = 2.6 * (1 + this.S(PILOT, 'nRate')) * (this.bf(PILOT, 'stim') ? 1.4 : 1) * this.crewM(PILOT) * (s.strafe > 0 ? 3 : 1) * ((s.sec[GUNL].dn || s.sec[GUNR].dn) ? 1.4 : 1);
+      const rate = 2.6 * (1 + this.S(PILOT, 'nRate')) * (this.bf(PILOT, 'stim') ? 1.4 : 1) * (s.kick > 0 ? 1.75 : 1) * this.crewM(PILOT) * (s.strafe > 0 ? 3 : 1) * ((s.sec[GUNL].dn || s.sec[GUNR].dn) ? 1.4 : 1);
       s.nose = 1 / rate; s.noseN++;
       const dmg = 1.6 * (1 + this.S(PILOT, 'nDmg')), pier = this.S(PILOT, 'nPierce'), life = NOSE_LIFE * (1 + this.S(PILOT, 'nRange'));
       let a = s.a;
@@ -666,7 +666,7 @@ class Room {
     }
     // v8 pilot ports with their own cadence: Homing Missiles (45 degrees off the nose, alternating), Pulse Array, Lance Cannon
     if (this.can(PILOT) && P.f && !stn) {
-      const dmgP = 1.6 * (1 + this.S(PILOT, 'nDmg')), life = NOSE_LIFE * (1 + this.S(PILOT, 'nRange')), rm = this.crewM(PILOT) * (this.bf(PILOT, 'stim') ? 1.3 : 1) * (s.strafe > 0 ? 2 : 1);
+      const dmgP = 1.6 * (1 + this.S(PILOT, 'nDmg')), life = NOSE_LIFE * (1 + this.S(PILOT, 'nRange')), rm = this.crewM(PILOT) * (this.bf(PILOT, 'stim') ? 1.3 : 1) * (s.kick > 0 ? 1.75 : 1) * (s.strafe > 0 ? 2 : 1);
       for (const p of this.activePorts(PILOT)) {
         const [px, py] = this.secWorld(p.k), PU = o => this.pu(PILOT, p.id, o);
         if (p.id === 'hmsl' && (s.gp[p.k] || 0) <= 0) { s.gp[p.k] = 0.85 * (1 - PU('reload')) / rm; s.hmN++; const side = s.hmN % 2 ? 1 : -1; this.addMissile(px, py, s.a + side * PI / 4, 3.4 * dmgP * (1 + PU('dmg')), 5.2 * (1 + PU('turn')), 2.5 * (1 + PU('range')), side); }
@@ -1272,7 +1272,7 @@ class Room {
       const travel = M.type === 'hostages' || M.type === 'escort' || n === 0;
       b.thr = M.type === 'passengers' ? (n === 0 ? 0.6 : 0.5) : travel ? 1 : 0.7;
       // rerouting: spend only what the generator can sustain; shield first when it is down, then repairs, guns in a fight, engines when travelling
-      const E = s.en / s.em, budget = 4 * (s.lock > 0 ? 0 : E > 0.8 ? 4 : E > 0.55 ? 3 : E > 0.3 ? 2 : E > 0.12 ? 1 : 0);   // v18: 4x the squares at 1/4 the drain
+      const E = s.en / s.em, budget = s.lock > 0 ? 0 : E > 0.8 ? 8 : E > 0.55 ? 5 : E > 0.3 ? 4 : E > 0.12 ? 2 : 0;   // v19: -1/s per square
       const want = [0, 0, 0, 0]; let left = budget; const give = (k, v) => { const g = min(v, left); want[k] += g; left -= g; };
       if (s.shDown > 0 && this.up(SHIELD)) give(2, 10);
       if (s.sec.some(c => c.dn) || s.hull < s.hm * 0.6) give(3, 8);
@@ -1291,7 +1291,7 @@ class Room {
       for (let slot = 0, nA = this.abilityList(ENG).length; slot < nA; slot++) { const A = this.abilityOf(ENG, slot); if (!A || (seat.cd[A[0]] || 0) > 0) continue; const ab = A[0];
         if ((ab === 'bomb' && cl && d2(cl, s) < 680 * 680 && (n >= 2 || bigNear || cl.sh > 0)) || (ab === 'seismic' && bigNear) || (ab === 'burner' && ((travel && n === 0 && M.type !== 'defend') || (th.length >= 3 && s.hull < s.hm * 0.5))) || (ab === 'surge' && n >= 3) || (ab === 'warp' && s.hull < s.hm * 0.35 && n >= 2)) { if (ab === 'warp' && cl) { b.ax = s.x - (cl.x - s.x); b.ay = s.y - (cl.y - s.y); } seat.bacts.push(slot < 3 ? 'qer'[slot] : 'a' + slot); }
         }
-      useSup(ENG, () => (travel && n === 0) || s.hull < s.hm * 0.7);
+      useSup(ENG, () => n >= 1 && !s.sec[PILOT].dn);
     }
     // repair: hit the calibration band, steer the drones, use kit abilities
     if (ctl(REPAIR) && !s.sec[REPAIR].dn) {
@@ -1342,7 +1342,7 @@ class Room {
     const s = this.ship, r1 = v => round(v * 10) / 10, r2 = v => round(v * 100) / 100, M = this.mission;
     const o = { t: 's', ph: this.phase, pt: r1(max(0, this.phaseT)), T: r2(this.t), mk: this.mk, co: this.cores, hpl: this.hullPlus, md: this.mainDone, sc: this.score, ce: this.crewEarned, v: D.VERSION };
     o.sh = { x: round(s.x), y: round(s.y), a: r2(s.a), vx: round(s.vx), vy: round(s.vy), h: r1(s.hull), hm: s.hm,
-      sc: s.sec.map((c, k) => this.secExists(k) ? r2(c.hp / this.secMax(k)) : -1), dn: s.sec.map(c => c.dn ? 1 : 0),
+      sc: s.sec.map((c, k) => this.secExists(k) ? r2(c.hp / this.secMax(k)) : -1), sch: s.sec.map((c, k) => this.secExists(k) ? r1(c.hp) : -1), scm: s.sec.map((c, k) => this.secExists(k) ? r1(this.secMax(k)) : 0), dn: s.sec.map(c => c.dn ? 1 : 0),
       en: round(s.en), em: s.em, lat: round(s.lat || 0), zk: s.zk === 'rad' ? 1 : s.zk === 'cold' ? 2 : 0, sa: r2(s.sa), tl: r2(s.tl), tr: r2(s.tr), thr: r2(s.thr), spd: round(s.spd),
       burn: s.burn > 0 ? 1 : 0, dr: s.drones.map(d => d.on ? [round(d.x), round(d.y), r2(d.a), r2(d.hp / d.mhp), d.fi] : 0), sd: s.sdr.on ? [round(s.sdr.x), round(s.sdr.y)] : 0, dg: s.dg ? [round(s.dg.x), round(s.dg.y), r2(s.dg.t / DRONE_CFG.hold)] : 0,
       st: r1(max(0, s.stun)), ic: r2(max(0, s.ionCd) / ION_CD), tk: [s.task.i, r2(s.task.i >= 0 && s.task.i < NSEC ? s.sec[s.task.i].hp / this.secMax(s.task.i) : s.hull / s.hm), s.droneOff ? 1 : 0, r2(s.task.mult || 0), r2(this.help || 0)],
@@ -1372,6 +1372,10 @@ class Room {
   }
   broadcast() {
     if (!this.clients.size) { this.events = []; return; }
+    this._bcN = (this._bcN || 0) + 1;
+    const dirty = this.events.length > 0 || this._lastPh !== this.phase || this._vDirty;
+    if (this.phase !== 'mission' && !dirty && this._bcN % 3 !== 0) return;
+    this._lastPh = this.phase; this._vDirty = 0;
     const snap = this.snapshot(), base = JSON.stringify(snap);
     for (const c of this.clients) {
       if (c.dirty) { c.dirty = 0; sendMe(c); }
@@ -1403,7 +1407,7 @@ function onMessage(c, m) {
   if (m.t === 'i') {
     const I = c.inp, n = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
     I.ax = clamp(n(m.ax), -9999, 9999); I.ay = clamp(n(m.ay), -9999, 9999); I.f = m.f ? 1 : 0; I.as = m.as ? 1 : 0; I.mb = clamp(n(m.mb), 0, 1); I.ck = clamp((I.ck || 0) + clamp(n(m.ck) | 0, 0, 12), 0, 40);
-    I.thr = clamp(n(m.thr) || 0.65, 0.25, 1); I.idle = m.idle ? 1 : 0; I.sx = clamp(+m.sx | 0, -1, 1); I.rt = Number.isInteger(m.rt) ? clamp(m.rt, -1, NSEC) : -1;
+    I.thr = m.thr == null ? 0.65 : clamp(n(m.thr), 0.01, 1); I.idle = m.idle ? 1 : 0; I.sx = clamp(+m.sx | 0, -1, 1); I.rt = Number.isInteger(m.rt) ? clamp(m.rt, -1, NSEC) : -1;
     { const seat = R.seatOf(c); if (seat && seat.idx === REPAIR && Array.isArray(m.dm) && R.ship) { if (m.dm.length === 0) R.ship.dg = null; else if (m.dm.length === 2 && isFinite(m.dm[0]) && isFinite(m.dm[1])) R.sendDrones(m.dm[0], m.dm[1]); } }
     if (Array.isArray(m.a)) for (const a of m.a.slice(0, 6)) if (ACTS.has(a) && c.acts.length < 12) c.acts.push(a);
   } else if (m.t === 'role') R.switchRole(c, m.role | 0);
@@ -1420,7 +1424,7 @@ function onMessage(c, m) {
   else if (m.t === 'restart') { const err = R.restartVote(c); if (err) sendTo(c, { t: 'toast', m: err }); }
   else if (m.t === 'rvote') { const err = R.rvVote(c, m.v ? 1 : 0); if (err) sendTo(c, { t: 'toast', m: err }); }
   else if (m.t === 'ready' && (R.phase === 'upgrade' || R.phase === 'intro')) { if (m.v === 0) R.ready.delete(c.pid); else R.ready.add(c.pid); }
-  else if (m.t === 'vote' && R.phase === 'map') { if (R.options.some(o => o.id === m.id)) R.votes.set(c.pid, m.id); }
+  else if (m.t === 'vote' && R.phase === 'map') { if (R.options.some(o => o.id === m.id)) { R.votes.set(c.pid, m.id); R._vDirty = 1; } }
   else if (m.t === 'name') { c.prof.name = String(m.name || '').replace(/[^\w \-\.!?]/g, '').trim().slice(0, 14) || c.prof.name; c.dirty = 1; }
   else if (m.t === 'ping') sendTo(c, { t: 'pong', ts: m.ts });
   else if (DEV && m.t === 'dev') devOp(R, c, m);
@@ -1482,7 +1486,7 @@ function start() {
     for (const [code, r] of rooms) if (!r.clients.size && Date.now() - r.emptySince > ROOM_GRACE) rooms.delete(code);   // v9: only bots left => the game ends and the ship is removed
   }, 1000 / 60);
   if (process.env.WATCH) fs.watch(PUB, () => { try { loadFiles(); } catch (e) { } });
-  server.listen(PORT, () => console.log('Spacebelts Optional v' + D.VERSION + ' on :' + PORT));
+  server.listen(PORT, () => console.log('Seatbelts are Optional v' + D.VERSION + ' on :' + PORT));
 }
 if (require.main === module) start();
 require('./v13.js')(Room, { D, ETYPES, WEAP, DIFFS, MTYPES, DT, rnd, pick, clamp, wrap, d2, segD2, ARENA, SHIELD_DOWN, NSEC, KAMI, isStation, BOLT_SPD });

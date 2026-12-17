@@ -39,7 +39,7 @@ const gjs = fs.readFileSync(path.join(__dirname, '../public/game.js'), 'utf8'), 
     check(v0.mode === 'sys' && v0.vis, 'star map opens on our own system with every votable jump gate on screen');
     await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.keyboard.press('z'); await p.keyboard.press('z'); await sleep(500);
     const v1 = await p.evaluate(() => ({ mode: TSS.v15.GV.mode, all: TSS.v15.GV.hit.filter(h => h.k === 'sector').every(h => h.x > 0 && h.x < 1000 && h.y > 0 && h.y < 620) }));
-    check(v1.mode === 'gal' && v1.all, 'Z zooms out to the WHOLE galaxy (every sector on screen)');
+    check(v1.mode === 'sec', 'Z zooms out to the sector view (no Galaxy layer in v19)');
     await p.click('#galx'); await p.click('#galx'); await sleep(500); check(await p.evaluate(() => TSS.v15.GV.mode === 'sys'), 'the zoom-in button goes back down to the system');
     const tgt = await p.evaluate(() => { const g = TSS.v15.GAL.gx, o = TSS.snap.opts.find(o => o.type !== 'fleet' && o.node != null && o.node !== g.at); return o && [o.node, o.id]; });
     await p.evaluate(id => { const q = TSS.v15.galPt(id), c = document.getElementById('galaxy'); const ev = t => c.dispatchEvent(new MouseEvent(t, { clientX: q.x, clientY: q.y, bubbles: true })); ev('mousemove'); ev('click'); }, tgt[0]);

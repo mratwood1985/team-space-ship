@@ -15,11 +15,11 @@ module.exports = function install(Room, H) {
   // ---------------- galaxy generation ----------------
   P.genGalaxy = function (g) {
     const GD = V.GAL[g], used = new Set(), nm = () => { let n, k = 0; do { n = pick(NA) + pick(NB) + pick(NC); } while (used.has(n) && ++k < 50); used.add(n); return n; };
-    const nodes = [], cols = g === 1 ? 7 : 8, rows = 5;
+    const nodes = [], cols = 5, rows = 4;
     for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
       if (c === 0 && r !== 1) continue; if (c === cols - 1 && r !== 2) continue;
       if (c > 0 && c < cols - 1 && random() < 0.08) continue;
-      const x = 60 + c * (880 / (cols - 1)) + (c > 0 && c < cols - 1 ? rnd(-34, 34) : 0), y = 66 + r * 110 + (c > 0 && c < cols - 1 ? rnd(-30, 30) : 0);
+      const x = 80 + c * (840 / (cols - 1)) + (c > 0 && c < cols - 1 ? rnd(-30, 30) : 0), y = 90 + r * 140 + (c > 0 && c < cols - 1 ? rnd(-26, 26) : 0);
       nodes.push({ id: nodes.length, x: round(x), y: round(y), col: c, adj: [], st: 'kingdom', heat: 0, inf: -1, thr: 0, exp: 0, kind: 'planet' });
     }
     if (nodes.length > GD.N + 2) { const mid = nodes.filter(n => n.col > 0 && n.col < cols - 1); while (nodes.length > GD.N + 2) { const k = mid.splice(floor(random() * mid.length), 1)[0]; nodes.splice(nodes.indexOf(k), 1); } nodes.forEach((n, i) => n.id = i); }
@@ -36,7 +36,7 @@ module.exports = function install(Room, H) {
     start.kind = 'haven'; start.st = 'free'; start.diff = 0; start.exp = 1; src.kind = 'source'; src.diff = 3;
     for (const k of ['station', 'convoy', 'sector', 'nebula', 'sun', 'mine', 'belt', 'outpost']) if (!nodes.some(n => n.kind === k)) { const pl = nodes.filter(n => n.kind === 'planet'); if (pl.length > 3) pick(pl).kind = k; }   // every kind of stop appears
     // the hidden secret base: mid/late map, at least two ways in
-    const cand = nodes.filter(n => n.col >= 3 && n.col <= cols - 2 && n.adj.length >= 2 && n !== src && !n.adj.includes(src.id));
+    const cand = nodes.filter(n => n.col >= 2 && n.col <= cols - 2 && n.adj.length >= 2 && n !== src && !n.adj.includes(src.id));
     const base = cand.length ? pick(cand) : nodes[floor(nodes.length / 2)]; base.kind = 'secret';
     for (const n of nodes) {
       if (n.kind === 'convoy') { const a = n.adj.map(i => nodes[i]).filter(q => q.kind !== 'secret'); n.name = a.length >= 2 ? `${nm().split(' ')[0]}–${nm().split(' ')[0]} Convoy Lane` : nm() + ' Convoy Lane'; }
@@ -259,7 +259,7 @@ module.exports = function install(Room, H) {
     if (out.eb) for (let i = 0; i < out.eb.length; i++) { const b = this.eb[i]; if (b) out.eb[i][8] = r1(b.pw || 0); }
     const G = this.gal;
     this._gxN = (this._gxN || 0) + 1;
-    if (G && this._gxN % (this.phase === 'mission' ? 45 : 4) === 1) {   // checked ~4x/s off-mission (every 3 s in a mission); v16: only SENT when it changed (or every ~4 s as a refresh for late joiners)
+    if (G && this.phase !== 'mission' && this._gxN % 4 === 1) {   // checked ~4x/s off-mission (every 3 s in a mission); v16: only SENT when it changed (or every ~4 s as a refresh for late joiners)
       const adj = new Set(this.galAdj(G.at).map(n => n.id)), hid = n => n.kind === 'secret' && !G.bf;
       out.gx = { g: G.g, gn: V.GAL[G.g].name, foe: V.GAL[G.g].foe, boss: V.GAL[G.g].boss, sp: V.GAL[G.g].species, wpn: V.GAL[G.g].weapon, at: G.at, src: G.src, arc: G.arc, pr: G.prompt, bf: G.bf, bd: G.bd, ds: G.destroyed, al: this.galAllies(), log: G.log.slice(-5),
         n: G.nodes.filter(n => !hid(n)).map(n => [n.id, n.name, n.kind, n.x, n.y, n.st, (n.thr ? 1 : 0) | (n.inf >= 0 ? 2 : 0) | (n.exp ? 4 : 0) | (adj.has(n.id) ? 8 : 0), n.inf, clamp(n.diff + n.heat, 0, 3)]),

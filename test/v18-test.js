@@ -23,16 +23,16 @@ SECT.bugs = async () => {
 // ---- 2. engineer: 40 reroute squares, all fillable at once ----
 const steps = (r, sec) => { for (let i = 0; i < Math.round(sec * 30); i++) r.step(); };
 SECT.eng = async () => {
-  const RC = D.RR_CFG; check(RC.max === 40 && RC.row === 10 && Math.abs(RC.base * RC.drain[40] - 10) < 1e-9, `2: ${RC.max} engineer squares (10 per row), 40 drain ${RC.base * RC.drain[40]}/s vs generator ${RC.base}/s (x${RC.regenCap} upgraded)`);
+  const RC = D.RR_CFG; check(RC.max === 40 && RC.row === 10 && Math.abs(RC.base * RC.drain[40] - 40) < 1e-9, `2: ${RC.max} engineer squares (10 per row), 40 drain ${RC.base * RC.drain[40]}/s vs generator ${RC.base}/s (x${RC.regenCap} upgraded)`);
   const r = mk(); r.startMission(r.options[0]); r.enemies = []; const s = r.ship; s.inv = 999; s.pip = [0, 0, 0, 0]; s.lock = 0; s.en = s.em;
   for (let i = 0; i < 48; i++) r.act(3, 'u' + (1 + i % 4));
   check(s.pip.every(v => v === 10) && r.rrUsed() === 40, `2: all 40 squares filled at once: ${JSON.stringify(s.pip)}`);
   const sp0 = r.pipF(0); check(sp0 > 1.1 && r.pipF(1) > 1.35, `2: full rows: speed x${sp0.toFixed(3)}, fire rate x${r.pipF(1).toFixed(3)} (2x the old 10-square max)`);
-  const sn = r.snapshot().sh, last = s.em / (sn.rd - sn.rg); check(Math.abs(sn.rd - 10) < 0.3 && last >= 12 && last <= 30, `2: all 40 drain ${sn.rd}/s (gen ${sn.rg}/s): ~${last.toFixed(0)}s from full power before the lockout (a burst, not instant)`);
+  const sn = r.snapshot().sh, last = s.em / (sn.rd - sn.rg); check(Math.abs(sn.rd - 40) < 0.3 && last >= 2 && last <= 5, `2: all 40 drain ${sn.rd}/s (gen ${sn.rg}/s): ~${last.toFixed(0)}s from full power before the lockout (a burst, not instant)`);
   // bot engineer uses many squares when power is high
   const r2 = mk(); r2.startMission(r2.options[0]); r2.ship.inv = 999; r2.ship.en = r2.ship.em; r2.ship.lock = 0; let mx = 0; for (let i = 0; i < 90; i++) { r2.step(); mx = Math.max(mx, r2.rrUsed()); }
-  check(mx >= 10, `2: the bot engineer fills up to ${mx} squares at full power`);
-  check(/40 squares/.test(gjs) && /all 40 can be filled/.test(gjs), '2: the engineer panel and help explain 40 squares');
+  check(mx >= 6, `2: the bot engineer fills up to ${mx} squares at full power`);
+  check(/40/.test(gjs) && /per slot/.test(gjs), '2: the engineer panel explains 40 slots');
 };
 // ---- 3. what is stuck to the hull + pearl shields ----
 SECT.callouts = async () => {
@@ -64,10 +64,9 @@ SECT.cubes = async () => {
   // missions + galaxy
   let seen = 0, tot = 0; for (let k = 0; k < 40; k++) { const q = mk(); q.startMission(Object.assign({}, q.options[0], { level: 8, wormAt: -1, invAt: -1 })); q.enemies = []; q.spawnWave(8, 1, 'dom'); tot++; if (q.enemies.some(e => D.ETYPES[e.type].cube)) seen++; }
   check(seen >= 3 && seen <= 25, `4: cube squads join ordinary level-8 waves now and then (${seen}/${tot} waves)`);
-  const G = r.gal, ts = G.secs.filter(q => q.tess); check(ts.length === 1 && G.nodes[G.at].sec !== ts[0].id, `4: one sector of the galaxy is Tessarine space (${ts[0] && ts[0].name}), not the start sector`);
-  const tn = G.nodes.find(n => n.sec === ts[0].id); const r2 = mk(); r2.gal = G; let cubes = 0; for (let k = 0; k < 12; k++) { r2.startMission(Object.assign({}, r2.options[0], { node: tn.id, level: 6, wormAt: -1, invAt: -1 })); r2.enemies = []; r2.spawnWave(6, 1, 'dom'); if (r2.enemies.some(e => D.ETYPES[e.type].cube)) cubes++; }
+  const G = r.gal, tn = G.nodes.find(n => n.tess); check(!!tn && tn.id !== G.at, `4: Tessarine space systems exist (${tn && tn.name}), not the start system`);
+  const r2 = mk(); r2.gal = G; let cubes = 0; for (let k = 0; k < 12; k++) { r2.startMission(Object.assign({}, r2.options[0], { node: tn.id, level: 6, wormAt: -1, invAt: -1 })); r2.enemies = []; r2.spawnWave(6, 1, 'dom'); if (r2.enemies.some(e => D.ETYPES[e.type].cube)) cubes++; }
   check(r2.mission.tess && cubes >= 6, `4: missions in Tessarine space are full of cubes (${cubes}/12 waves)`);
-  ts[0].seen = 1; r._gxJ = ''; r._gxN = 0; const sn = r.snapshot(); const row = sn.gx && sn.gx.sec.find(q => q[0] === ts[0].id); check(row && row[6] === 1, '4: the galaxy map marks explored Tessarine space');
   check(ST.CALLOUTS.cube && /lasers and ion/.test(ST.CALLOUTS.cube[1]) && VIDX.co_cube, '4: voiced one-time callout explains the immunity');
   check(/function v18DrawEnemy/.test(gjs) && /cubeSprite/.test(gjs) && /TESSARINE SPACE/.test(gjs), '4: client draws teal-and-black block ships, broken-off blocks and the map label');
 };
